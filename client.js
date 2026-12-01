@@ -78,7 +78,7 @@ window.__ModuleLoader__.load({
       ],
       statuses: [
         { id: 'draft', label: '草稿', hint: '刚记下来，还没整理' },
-        { id: 'pending', label: '待确认', hint: 'AI 整理过，等人拍板' },
+        { id: 'pending', label: '候选', hint: 'AI 整理过，等人拍板' },
         { id: 'active', label: '已生效', hint: '已确认，可作为依据' },
         { id: 'deprecated', label: '已废弃', hint: '被推翻，保留追溯' },
         { id: 'archived', label: '已归档', hint: '不再活跃，留档' }
@@ -94,7 +94,7 @@ window.__ModuleLoader__.load({
         { id: 'refines', label: '细化', hint: '是对方更具体的延伸' }
       ],
       relationStatuses: [
-        { id: 'suggested', label: '待确认' },
+        { id: 'suggested', label: '建议' },
         { id: 'confirmed', label: '已确认' },
         { id: 'rejected', label: '已拒绝' }
       ],
@@ -113,7 +113,7 @@ window.__ModuleLoader__.load({
 
       'nav.overview': '工作台',
       'nav.all': '全部记忆',
-      'nav.inbox': '待整理',
+      'nav.inbox': '待确认',
       'nav.collections': '主题集合',
       'nav.favorites': '收藏',
       'nav.recent': '最近访问',
@@ -182,7 +182,7 @@ window.__ModuleLoader__.load({
       'settings.exported': '已导出',
       'settings.pageIntro': '存储位置、整理用的模型、导入导出都在这里。所有数据都留在你自己的机器上。',
       'settings.autoTitle': '自动记忆',
-      'settings.autoHint': '每个回合聊完，知微会把这一轮的结论整理成「待确认」候选：你确认之后才进正式库，既有的固有约定不会被自动改写。',
+      'settings.autoHint': '每个回合聊完，知微会先判断一次：值得记的才记，和已有结论重复的并进老记忆，闲聊和流水账不记。新内容先进「待确认」，你点头才进正式库；固有约定的正文不会被自动改写。',
       'settings.autoOn': '开启',
       'settings.autoOff': '关闭',
       'settings.autoSaved': '自动记忆设置已保存',
@@ -201,6 +201,14 @@ window.__ModuleLoader__.load({
       'graph.framePick': '选中这个记忆区里的记忆',
       'graph.frameDelete': '删除记忆区（记忆本身保留）',
       'graph.frameDeleted': '记忆区已删除，里面的记忆都还在',
+      'graph.autoCollections': '按主题归类',
+      'auto.title': '按主题归类',
+      'auto.hint': '优先按你已经建好的集合归组，其次才按知识对象和领域。已经在记忆区里的记忆不动；确认后会把每个主题的成员收拢成一块新的记忆区，画布会重排，可以撤销。',
+      'auto.empty': '暂时没有能成组的主题：同一个集合里至少两条记忆，或同一个知识对象下至少两条，或同一个领域里至少三条。',
+      'auto.anchor': '挂到',
+      'auto.members': '条记忆',
+      'auto.create': '创建这些记忆区',
+      'auto.created': '已创建 {n} 个记忆区',
       'graph.searchArea': '在这块记忆区里找',
       'graph.noFrames': '还没有记忆区：选「圈区」在画布上画一个框',
       'action.edit': '编辑',
@@ -239,7 +247,7 @@ window.__ModuleLoader__.load({
       'domain.tech': '技术',
 
       'status.draft': '草稿',
-      'status.pending': '待确认',
+      'status.pending': '候选',
       'status.active': '已生效',
       'status.deprecated': '已废弃',
       'status.archived': '已归档',
@@ -253,7 +261,7 @@ window.__ModuleLoader__.load({
       'relation.supersedes': '替代',
       'relation.refines': '细化',
 
-      'relStatus.suggested': '待确认',
+      'relStatus.suggested': '建议',
       'relStatus.confirmed': '已确认',
       'relStatus.rejected': '已拒绝',
 
@@ -267,12 +275,12 @@ window.__ModuleLoader__.load({
       'layout.cards': '卡片',
 
       'overview.stat.total': '全部记忆',
-      'overview.stat.inbox': '待整理',
+      'overview.stat.inbox': '待确认',
       'overview.stat.collections': '主题集合',
       'overview.stat.relations': '关联',
       'overview.stat.recalls': '调用',
       'overview.recent': '最近更新',
-      'overview.inbox': '待整理',
+      'overview.inbox': '候选记忆',
       'overview.decisions': '最近确认的设计决策',
       'overview.favorites': '收藏',
       'overview.suggestedRelations': 'AI 建议的关系',
@@ -411,7 +419,7 @@ window.__ModuleLoader__.load({
 
       'view.overview': '工作台',
       'view.all': '全部记忆',
-      'view.inbox': '待整理',
+      'view.inbox': '待确认',
       'view.collections': '主题集合',
       'view.favorites': '收藏',
       'view.recent': '最近访问',
@@ -734,18 +742,18 @@ window.__ModuleLoader__.load({
       'common.collapse': '收起',
       'common.expand': '展开',
       'tidy.title': '整理中心',
-      'tidy.sub': 'AI 自动整理的结果与待确认事项',
+      'tidy.sub': '疑似重复、孤立记忆、待复核与疑似重复对象：库本身的毛病',
       'tidy.duplicates': '疑似重复',
       'tidy.duplicatesHint': '内容高度相似的记忆，可合并为一条',
       'tidy.orphans': '孤立记忆',
       'tidy.orphansHint': '没有任何关联，考虑补关系或归档',
-      'tidy.proposals': '待确认的修改建议',
+      'tidy.proposals': '修改建议',
       'tidy.proposalsHint': '受保护记忆或冲突场景，需要你决定',
-      'tidy.pending': '待整理的新记忆',
+      'tidy.pending': '候选记忆',
       'tidy.pendingHint': '自动观察得到的候选，确认后才会生效',
       'tidy.review': '待复核',
       'tidy.reviewHint': '被新信息影响，需要复核是否仍有效',
-      'tidy.relations': '待确认的关系',
+      'tidy.relations': '建议关系',
       'tidy.relationsHint': 'AI 依据语义发现，确认后进入关系网',
       'tidy.empty': '目前没有需要整理的内容',
       'tidy.nodeCandidates': '候选知识对象',
@@ -761,6 +769,19 @@ window.__ModuleLoader__.load({
       'tidy.autoPreview': '将合并 {merges} 条重复记忆，确认 {relations} 条关系。',
       'tidy.autoNothing': '目前没有可以自动处理的项，剩下的建议需要你自己判断。',
       'tidy.autoDone': '整理完成：合并 {merges} 条重复记忆，确认 {relations} 条关系。',
+      'tidy.more': '还有 {n} 条没显示',
+      'tidy.stillValid': '仍有效',
+      'tidy.outdated': '已过时',
+      'inbox.sub': '这一屏都是还没进库的东西：确认之后才生效，丢弃只归档、不删除。',
+      'inbox.candidateMemories': '候选记忆',
+      'inbox.candidateMemoriesHint': '自动观察从对话里整理出来的结论，确认后成为正式记忆。',
+      'inbox.discard': '丢弃',
+      'inbox.empty': '这里空了 —— 没有等着你决定的候选。',
+      'inbox.drafts': '草稿不在这里：草稿是写到一半的记忆，在「全部」里按状态筛「草稿」。',
+      'inbox.rewrite': '重写正文',
+      'inbox.rewriteAll': '重写候选正文',
+      'toast.condensed': '正文已重写',
+      'toast.condensedAll': '候选正文已重写',
       'recall.title': '调用记录',
       'recall.sub': 'AI 在新对话里真实取用过哪些记忆',
       'recall.empty': '还没有调用记录，下次对话里需要时会自动留下痕迹',
@@ -796,7 +817,7 @@ window.__ModuleLoader__.load({
       'observe.skipped': '已跳过',
       'observe.relations': '新发现的关系',
       'graph.confidence': '置信度',
-      'graph.weak': '弱连接（待确认）',
+      'graph.weak': '弱连接（建议中）',
       'graph.suggested': 'AI 建议',
       'graph.confirmedRel': '已确认',
       'graph.rejected': '已否决',
@@ -814,7 +835,7 @@ window.__ModuleLoader__.load({
 
       'nav.overview': 'Workbench',
       'nav.all': 'All memories',
-      'nav.inbox': 'Inbox',
+      'nav.inbox': 'To confirm',
       'nav.collections': 'Collections',
       'nav.favorites': 'Favorites',
       'nav.recent': 'Recent',
@@ -883,7 +904,7 @@ window.__ModuleLoader__.load({
       'settings.exported': 'Exported',
       'settings.pageIntro': 'Storage, the model used for organizing, and import/export live here. Everything stays on your machine.',
       'settings.autoTitle': 'Auto memory',
-      'settings.autoHint': 'After each turn, Zhiwei turns that turn into “pending” candidates. Nothing enters the store until you confirm it, and existing standing agreements are never rewritten automatically.',
+      'settings.autoHint': 'After each turn Zhiwei decides whether it is worth keeping: new conclusions become candidates, matching ones are merged into the existing memory, and small talk or work logs are skipped. Nothing enters the store until you confirm it, and standing agreements are never rewritten automatically.',
       'settings.autoOn': 'On',
       'settings.autoOff': 'Off',
       'settings.autoSaved': 'Auto memory updated',
@@ -902,6 +923,14 @@ window.__ModuleLoader__.load({
       'graph.framePick': 'Select the memories in this area',
       'graph.frameDelete': 'Delete this area (the memories stay)',
       'graph.frameDeleted': 'Area deleted, its memories are still here',
+      'graph.autoCollections': 'Group by theme',
+      'auto.title': 'Group by theme',
+      'auto.hint': 'Groups memories you already curated into collections first, then by knowledge object and domain. Memories already inside a memory area are left alone; on confirm each theme is packed into a new memory area and the canvas gets rearranged. You can undo this.',
+      'auto.empty': 'Nothing to group yet: at least two memories in the same collection, two under the same knowledge object, or three in the same domain.',
+      'auto.anchor': 'under',
+      'auto.members': 'memories',
+      'auto.create': 'Create these memory areas',
+      'auto.created': '{n} memory areas created',
       'graph.searchArea': 'Search inside this memory area',
       'graph.noFrames': 'No memory areas yet: pick "Frame" and draw a box on the canvas',
       'action.edit': 'Edit',
@@ -940,7 +969,7 @@ window.__ModuleLoader__.load({
       'domain.tech': 'Tech',
 
       'status.draft': 'Draft',
-      'status.pending': 'Pending',
+      'status.pending': 'Candidate',
       'status.active': 'Active',
       'status.deprecated': 'Deprecated',
       'status.archived': 'Archived',
@@ -968,12 +997,12 @@ window.__ModuleLoader__.load({
       'layout.cards': 'Cards',
 
       'overview.stat.total': 'Memories',
-      'overview.stat.inbox': 'Inbox',
+      'overview.stat.inbox': 'To confirm',
       'overview.stat.collections': 'Collections',
       'overview.stat.relations': 'Relations',
       'overview.stat.recalls': 'Recalls',
       'overview.recent': 'Recently updated',
-      'overview.inbox': 'Inbox',
+      'overview.inbox': 'Candidates',
       'overview.decisions': 'Confirmed decisions',
       'overview.favorites': 'Favorites',
       'overview.suggestedRelations': 'AI suggested relations',
@@ -1112,7 +1141,7 @@ window.__ModuleLoader__.load({
 
       'view.overview': 'Workbench',
       'view.all': 'All memories',
-      'view.inbox': 'Inbox',
+      'view.inbox': 'To confirm',
       'view.collections': 'Collections',
       'view.favorites': 'Favorites',
       'view.recent': 'Recent',
@@ -1435,18 +1464,18 @@ window.__ModuleLoader__.load({
       'common.collapse': 'Collapse',
       'common.expand': 'Expand',
       'tidy.title': 'Tidy up',
-      'tidy.sub': 'What the AI organized, and what still needs your call',
+      'tidy.sub': 'Duplicates, orphans, reviews and duplicate objects — the store own problems',
       'tidy.duplicates': 'Possible duplicates',
       'tidy.duplicatesHint': 'Highly similar memories that can be merged',
       'tidy.orphans': 'Orphans',
       'tidy.orphansHint': 'No relations at all — link or archive them',
-      'tidy.proposals': 'Pending change proposals',
+      'tidy.proposals': 'Change proposals',
       'tidy.proposalsHint': 'Protected or conflicting content needs your decision',
-      'tidy.pending': 'New memories to review',
+      'tidy.pending': 'Candidate memories',
       'tidy.pendingHint': 'Candidates from auto-observation; only effective after you confirm',
       'tidy.review': 'Needs review',
       'tidy.reviewHint': 'Affected by newer information — check whether it still holds',
-      'tidy.relations': 'Relations to confirm',
+      'tidy.relations': 'Suggested relations',
       'tidy.relationsHint': 'Found semantically by the AI; confirm to enter the graph',
       'tidy.empty': 'Nothing needs tidying right now',
       'tidy.nodeCandidates': 'Candidate objects',
@@ -1462,6 +1491,19 @@ window.__ModuleLoader__.load({
       'tidy.autoPreview': 'This merges {merges} duplicate memories and confirms {relations} relations.',
       'tidy.autoNothing': 'Nothing can be tidied automatically — the remaining items need your call.',
       'tidy.autoDone': 'Tidied: merged {merges} duplicates and confirmed {relations} relations.',
+      'tidy.more': '{n} more not shown',
+      'tidy.stillValid': 'Still valid',
+      'tidy.outdated': 'Outdated',
+      'inbox.sub': 'Nothing here is in the store yet: confirm to make it real, discard only archives it.',
+      'inbox.candidateMemories': 'Candidate memories',
+      'inbox.candidateMemoriesHint': 'Conclusions auto-observation pulled out of conversations. Confirm one to keep it.',
+      'inbox.discard': 'Discard',
+      'inbox.empty': 'Nothing waiting for your call.',
+      'inbox.drafts': 'Drafts are not here: a draft is a memory you were still writing — filter by status in All.',
+      'inbox.rewrite': 'Rewrite',
+      'inbox.rewriteAll': 'Rewrite candidates',
+      'toast.condensed': 'Body rewritten',
+      'toast.condensedAll': 'Candidate bodies rewritten',
       'recall.title': 'Recall log',
       'recall.sub': 'What the AI actually retrieved in past conversations',
       'recall.empty': 'No recalls yet — traces appear when memories are needed in a conversation',
@@ -2886,6 +2928,13 @@ window.__ModuleLoader__.load({
       font-size: 11.5px;
       color: var(--zw-text-3);
       padding: 10px 0 4px;
+    }
+    .zw-tidyMore {
+      font-size: 11px;
+      color: var(--zw-text-3);
+      padding: 8px 0 0;
+      border-top: 1px dashed var(--zw-border);
+      margin-top: 4px;
     }
     .zw-tidyRow {
       display: flex;
@@ -4969,8 +5018,9 @@ window.__ModuleLoader__.load({
           .join(' · ')
 
       const recent = sortEntries(props.entries, 'updated').slice(0, 6)
+      // 概览只提醒「AI 产出的候选」；草稿是人在写的，混进来只会让待确认变成垃圾桶。
       const inbox = sortEntries(
-        props.entries.filter((entry) => entry.status === 'draft' || entry.status === 'pending'),
+        props.entries.filter((entry) => entry.status === 'pending'),
         'updated'
       ).slice(0, 5)
       const decisions = sortEntries(
@@ -5119,7 +5169,7 @@ window.__ModuleLoader__.load({
             h(SectionHead, {
               icon: 'inbox',
               title: t('overview.inbox'),
-              count: props.stats.inbox,
+              count: props.stats.pendingMemories,
               action: h(
                 'button',
                 { type: 'button', className: 'zw-panelLink', onClick: () => props.onNav('inbox') },
@@ -6488,6 +6538,17 @@ window.__ModuleLoader__.load({
                 entry.legacy
                   ? h('div', { className: 'zw-blockHint' }, t('detail.legacy'))
                   : null,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'zw-btn zw-btnSm zw-btnGhost',
+                    style: { marginTop: 8 },
+                    onClick: () => props.onRewrite(entry.id)
+                  },
+                  h(Icon, { name: 'refresh', size: 12 }),
+                  t('inbox.rewrite')
+                ),
                 h(
                   'button',
                   {
@@ -9165,6 +9226,63 @@ function CollectionPicker(props) {
         setView(next)
       }
 
+      // 把视图对准刚建好的几个记忆区，而不是整张图（整张图会被缩得太小）。
+      const focusRects = (rects) => {
+        const wrap = wrapRef.current
+        const box = wrap && wrap.getBoundingClientRect ? wrap.getBoundingClientRect() : null
+        const viewW = box && box.width ? Math.round(box.width) : size.width
+        const viewH = box && box.height ? Math.round(box.height) : size.height
+        if (viewW < 120 || viewH < 120) return
+        let minX = Infinity
+        let maxX = -Infinity
+        let minY = Infinity
+        let maxY = -Infinity
+        rects.forEach((rect) => {
+          minX = Math.min(minX, rect.x)
+          maxX = Math.max(maxX, rect.x + rect.w)
+          minY = Math.min(minY, rect.y)
+          maxY = Math.max(maxY, rect.y + rect.h)
+        })
+        if (!Number.isFinite(minX) || !Number.isFinite(minY)) return
+        const width = Math.max(160, maxX - minX)
+        const height = Math.max(160, maxY - minY)
+        const scale = clamp(Math.min((viewW - 120) / width, (viewH - 120) / height), 0.2, 1.2)
+        const next = {
+          x: viewW / 2 - ((minX + maxX) / 2) * scale,
+          y: viewH / 2 - ((minY + maxY) / 2) * scale,
+          k: scale
+        }
+        viewRef.current = next
+        setView(next)
+      }
+
+      // 自动归类会在宿主侧重排成员坐标：接住返回的新布局，直接跳到新记忆区，
+      // 否则新框落在画布下方，用户会以为没生效。
+      useEffect(() => {
+        const adopt = (event) => {
+          const detail = (event && event.detail) || {}
+          const saved = (detail.layout && detail.layout.positions) || {}
+          const next = new Map(positionsRef.current)
+          model.nodes.forEach((node) => {
+            const point = saved[node.id]
+            if (point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))) {
+              next.set(node.id, { x: Number(point.x), y: Number(point.y) })
+            }
+          })
+          positionsRef.current = next
+          placeFrameNodes()
+          const rects = (detail.rects || []).filter(
+            (rect) => rect && [rect.x, rect.y, rect.w, rect.h].every((value) => Number.isFinite(Number(value)))
+          )
+          if (rects.length) focusRects(rects)
+          else fitToWindow()
+          setTick((value) => value + 1)
+        }
+        window.addEventListener('zw:frame-layout', adopt)
+        return () => window.removeEventListener('zw:frame-layout', adopt)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [model])
+
       const toGraph = (screenX, screenY) => {
         const current = viewRef.current
         return { x: (screenX - current.x) / current.k, y: (screenY - current.y) / current.k }
@@ -10290,6 +10408,18 @@ function CollectionPicker(props) {
               )
             : null,
           h('span', { className: 'zw-toolSep' }),
+          props.onAutoGroups
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'zw-toolBtn',
+                  title: t('graph.autoCollections'),
+                  onClick: props.onAutoGroups
+                },
+                h(Icon, { name: 'sparkle', size: 14 })
+              )
+            : null,
           h(
             'button',
             {
@@ -10760,7 +10890,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
     }
 
 
-    // 整理中心：AI 自动整理的结果与待确认事项
+    // 整理中心：库本身的毛病（重复 / 孤立 / 待复核 / 重复对象）
     // 调用记录：真实发生过的记忆取用
 
     function TidyCard(props) {
@@ -10777,7 +10907,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
           props.action || null
         ),
         props.hint ? h('div', { className: 'zw-tidyHint' }, props.hint) : null,
-        props.children
+        props.children,
+        props.footer || null
       )
     }
 
@@ -10791,39 +10922,54 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
       return t('recall.outcome.served')
     }
 
-    function TidyView(props) {
+    // 待确认：一屏只放还没进库的东西 —— 候选记忆、候选对象、建议关系、修改建议。
+    // 决定就地做：确认后生效，丢弃只是归档（不删除），想看全貌再跳详情栏。
+    function InboxView(props) {
       const t = props.t
       const meta = props.meta
       const report = props.report || {}
-      const duplicates = report.duplicates || []
-      const orphans = report.orphans || []
-      const proposals = report.pendingProposals || []
-      const relations = report.suggestedRelations || []
+      const pendingEntries = report.pendingEntries || []
       const candidateNodes = report.candidateNodes || []
-      const duplicateNodes = report.duplicateNodes || []
+      const relations = report.suggestedRelations || []
+      const proposals = report.pendingProposals || []
+
+      const rowButton = (key, label, onClick, primary) =>
+        h(
+          'button',
+          {
+            key: key,
+            type: 'button',
+            className: primary ? 'zw-btn zw-btnSm zw-btnPrimary' : 'zw-btn zw-btnSm zw-btnGhost',
+            disabled: Boolean(props.busy),
+            onClick: onClick
+          },
+          label
+        )
 
       return h(
         'div',
         { className: 'zw-tidy' },
-        h('div', { className: 'zw-tidyHint' }, t('tidy.sub')),
+        h('div', { className: 'zw-tidyHint' }, t('inbox.sub')),
+        h('div', { className: 'zw-tidyHint' }, t('inbox.drafts')),
         h(
           'div',
           { className: 'zw-tidyBar' },
           h('span', { className: 'zw-tidyStat', title: t('tidy.pendingHint') }, t('tidy.pending') + ' ' + (report.pendingMemories || 0)),
-          h('span', { className: 'zw-tidyStat', title: t('tidy.reviewHint') }, t('tidy.review') + ' ' + (report.reviewMemories || 0)),
-          h('span', { className: 'zw-tidyStat' }, t('tidy.protectedCount') + ' ' + (report.protectedCount || 0)),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'zw-btn zw-btnSm zw-btnPrimary',
-              title: t('tidy.autoHint'),
-              disabled: props.busy,
-              onClick: props.onAutoTidy
-            },
-            h(Icon, { name: 'sparkles', size: 12 }),
-            t('tidy.auto')
-          ),
+          h('span', { className: 'zw-tidyStat' }, t('tidy.nodeCandidates') + ' ' + (report.candidateNodeCount || 0)),
+          h('span', { className: 'zw-tidyStat' }, t('tidy.relations') + ' ' + (report.pendingRelations || 0)),
+          h('span', { className: 'zw-tidyStat' }, t('tidy.proposals') + ' ' + (report.pendingProposalCount || 0)),
+          pendingEntries.length
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'zw-btn zw-btnSm zw-btnGhost',
+                  disabled: props.busy,
+                  onClick: props.onRewriteAll
+                },
+                t('inbox.rewriteAll')
+              )
+            : null,
           h(
             'button',
             {
@@ -10839,6 +10985,130 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         h(
           'div',
           { className: 'zw-tidyGrid' },
+          h(
+            TidyCard,
+            {
+              t: t,
+              icon: 'inbox',
+              title: t('inbox.candidateMemories'),
+              count: report.pendingMemories || 0,
+              hint: t('inbox.candidateMemoriesHint')
+            },
+            pendingEntries.length
+              ? pendingEntries.map((entry) =>
+                  h(
+                    'div',
+                    { key: entry.id, className: 'zw-tidyRow' },
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowBody' },
+                      h('div', { className: 'zw-tidyRowTitle' }, entry.title),
+                      h(
+                        'div',
+                        { className: 'zw-tidyRowMeta' },
+                        [
+                          labelOf(t, meta.entryTypes, entry.type, 'type'),
+                          entry.source && entry.source.label ? entry.source.label : '',
+                          entry.updatedAt ? formatDateTime(entry.updatedAt) : ''
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      )
+                    ),
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowActions' },
+                      rowButton('ok', t('action.confirm'), () => props.onConfirmMemory(entry.id), true),
+                      rowButton('rewrite', t('inbox.rewrite'), () => props.onRewrite(entry.id), false),
+                      rowButton('drop', t('inbox.discard'), () => props.onDiscard(entry.id), false),
+                      rowButton('open', t('tidy.openEntry'), () => props.onOpen(entry.id), false)
+                    )
+                  )
+                )
+              : h(TidyEmptyRow, { text: t('inbox.empty') })
+          ),
+          h(
+            TidyCard,
+            {
+              t: t,
+              icon: 'layers',
+              title: t('tidy.nodeCandidates'),
+              count: report.candidateNodeCount || 0,
+              hint: t('tidy.nodeCandidatesHint'),
+              action:
+                candidateNodes.length > 1
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'zw-btn zw-btnGhost zw-btnSm',
+                        disabled: props.busy,
+                        onClick: () => props.onConfirmAllNodes(candidateNodes.map((node) => node.id))
+                      },
+                      t('tidy.confirmAllNodes')
+                    )
+                  : null
+            },
+            candidateNodes.length
+              ? candidateNodes.map((node) =>
+                  h(
+                    'div',
+                    { key: node.id, className: 'zw-tidyRow' },
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowBody' },
+                      h('div', { className: 'zw-tidyRowTitle' }, node.title),
+                      h('div', { className: 'zw-tidyRowMeta' }, labelOf(t, meta.nodeTypes, node.nodeType, 'type'))
+                    ),
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowActions' },
+                      rowButton('ok', t('tidy.confirmNode'), () => props.onConfirmNode && props.onConfirmNode(node), true),
+                      rowButton('open', t('tidy.openEntry'), () => props.onOpenNode && props.onOpenNode(node.id), false)
+                    )
+                  )
+                )
+              : h(TidyEmptyRow, { text: t('inbox.empty') })
+          ),
+          h(
+            TidyCard,
+            {
+              t: t,
+              icon: 'link',
+              title: t('tidy.relations'),
+              count: relations.length,
+              hint: t('tidy.relationsHint')
+            },
+            relations.length
+              ? relations.map((relation) =>
+                  h(
+                    'div',
+                    { key: relation.id, className: 'zw-tidyRow' },
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowBody' },
+                      h('div', { className: 'zw-tidyRowTitle' }, relation.sourceTitle + ' → ' + relation.targetTitle),
+                      h(
+                        'div',
+                        { className: 'zw-tidyRowMeta' },
+                        labelOf(t, meta.relationTypes, relation.relationType, 'relation') +
+                          ' · ' +
+                          t('graph.confidence') +
+                          ' ' +
+                          Math.round((relation.confidence || 0) * 100) +
+                          '%'
+                      )
+                    ),
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowActions' },
+                      rowButton('ok', t('action.confirm'), () => props.onDecideRelation(relation.id, 'confirmed'), true),
+                      rowButton('no', t('action.reject'), () => props.onDecideRelation(relation.id, 'rejected'), false)
+                    )
+                  )
+                )
+              : h(TidyEmptyRow, { text: t('inbox.empty') })
+          ),
           h(
             TidyCard,
             {
@@ -10872,88 +11142,71 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                     h(
                       'div',
                       { className: 'zw-tidyRowActions' },
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'zw-btn zw-btnSm zw-btnPrimary',
-                          onClick: () => props.onDecideProposal(proposal.id, 'accept')
-                        },
-                        t('detail.accept')
-                      ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'zw-btn zw-btnSm zw-btnGhost',
-                          onClick: () => props.onDecideProposal(proposal.id, 'reject')
-                        },
-                        t('detail.reject')
-                      )
+                      rowButton('ok', t('detail.accept'), () => props.onDecideProposal(proposal.id, 'accept'), true),
+                      rowButton('no', t('detail.reject'), () => props.onDecideProposal(proposal.id, 'reject'), false)
                     )
                   )
                 )
-              : h(TidyEmptyRow, { text: t('tidy.empty') })
+              : h(TidyEmptyRow, { text: t('inbox.empty') })
+          )
+        )
+      )
+    }
+
+    // 整理中心：只读库里的毛病 —— 重复、孤立、待复核、重复对象。
+    // 候选记忆 / 候选对象 / 建议关系 / 修改建议都搬去了「待确认」，这里不再混入。
+    function TidyView(props) {
+      const t = props.t
+      const meta = props.meta
+      const report = props.report || {}
+      const duplicates = report.duplicates || []
+      const orphans = report.orphans || []
+      const reviewEntries = report.reviewEntries || []
+      const duplicateNodes = report.duplicateNodes || []
+
+      const moreRow = (shown, total) =>
+        total > shown
+          ? h('div', { className: 'zw-tidyMore' }, t('tidy.more', { n: total - shown }))
+          : null
+
+      return h(
+        'div',
+        { className: 'zw-tidy' },
+        h('div', { className: 'zw-tidyHint' }, t('tidy.sub')),
+        h(
+          'div',
+          { className: 'zw-tidyBar' },
+          h('span', { className: 'zw-tidyStat' }, t('tidy.duplicates') + ' ' + (report.duplicateCount || 0)),
+          h('span', { className: 'zw-tidyStat' }, t('tidy.orphans') + ' ' + (report.orphanCount || 0)),
+          h('span', { className: 'zw-tidyStat', title: t('tidy.reviewHint') }, t('tidy.review') + ' ' + (report.reviewMemories || 0)),
+          h('span', { className: 'zw-tidyStat' }, t('tidy.protectedCount') + ' ' + (report.protectedCount || 0)),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'zw-btn zw-btnSm zw-btnPrimary',
+              title: t('tidy.autoHint'),
+              disabled: props.busy,
+              onClick: props.onAutoTidy
+            },
+            h(Icon, { name: 'sparkle', size: 12 }),
+            t('tidy.auto')
           ),
           h(
-            TidyCard,
+            'button',
             {
-              t: t,
-              icon: 'link',
-              title: t('tidy.relations'),
-              count: relations.length,
-              hint: t('tidy.relationsHint')
+              type: 'button',
+              className: 'zw-btn zw-btnSm zw-btnGhost',
+              disabled: props.busy,
+              onClick: props.onRefresh
             },
-            relations.length
-              ? relations.map((relation) =>
-                  h(
-                    'div',
-                    { key: relation.id, className: 'zw-tidyRow' },
-                    h(
-                      'div',
-                      { className: 'zw-tidyRowBody' },
-                      h(
-                        'div',
-                        { className: 'zw-tidyRowTitle' },
-                        relation.sourceTitle + ' → ' + relation.targetTitle
-                      ),
-                      h(
-                        'div',
-                        { className: 'zw-tidyRowMeta' },
-                        labelOf(t, meta.relationTypes, relation.relationType, 'relation') +
-                          ' · ' +
-                          t('graph.confidence') +
-                          ' ' +
-                          Math.round((relation.confidence || 0) * 100) +
-                          '%'
-                      )
-                    ),
-                    h(
-                      'div',
-                      { className: 'zw-tidyRowActions' },
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'zw-btn zw-btnSm zw-btnPrimary',
-                          onClick: () => props.onConfirmRelation(relation.id)
-                        },
-                        t('action.confirm')
-                      ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'zw-btn zw-btnSm zw-btnGhost',
-                          onClick: () => props.onRejectRelation(relation.id)
-                        },
-                        t('action.reject')
-                      )
-                    )
-                  )
-                )
-              : h(TidyEmptyRow, { text: t('tidy.empty') })
-          ),
+            h(Icon, { name: 'refresh', size: 12 }),
+            props.busy ? t('common.loading') : t('action.refresh')
+          )
+        ),
+        h(
+          'div',
+          { className: 'zw-tidyGrid' },
           h(
             TidyCard,
             {
@@ -10961,7 +11214,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
               icon: 'copy',
               title: t('tidy.duplicates'),
               count: duplicates.length,
-              hint: t('tidy.duplicatesHint')
+              hint: t('tidy.duplicatesHint'),
+              footer: moreRow(duplicates.length, report.duplicateCount || 0)
             },
             duplicates.length
               ? duplicates.map((pair, index) =>
@@ -11014,7 +11268,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
               icon: 'target',
               title: t('tidy.orphans'),
               count: orphans.length,
-              hint: t('tidy.orphansHint')
+              hint: t('tidy.orphansHint'),
+              footer: moreRow(orphans.length, report.orphanCount || 0)
             },
             orphans.length
               ? orphans.map((entry) =>
@@ -11039,34 +11294,22 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             TidyCard,
             {
               t: t,
-              icon: 'layers',
-              title: t('tidy.nodeCandidates'),
-              count: candidateNodes.length,
-              hint: t('tidy.nodeCandidatesHint'),
-              action:
-                candidateNodes.length > 1
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'zw-btn zw-btnGhost zw-btnSm',
-                        disabled: props.busy,
-                        onClick: () => props.onConfirmAllNodes(candidateNodes.map((node) => node.id))
-                      },
-                      t('tidy.confirmAllNodes')
-                    )
-                  : null
+              icon: 'clock',
+              title: t('tidy.review'),
+              count: report.reviewMemories || 0,
+              hint: t('tidy.reviewHint'),
+              footer: moreRow(reviewEntries.length, report.reviewMemories || 0)
             },
-            candidateNodes.length
-              ? candidateNodes.map((node) =>
+            reviewEntries.length
+              ? reviewEntries.map((entry) =>
                   h(
                     'div',
-                    { key: node.id, className: 'zw-tidyRow' },
+                    { key: entry.id, className: 'zw-tidyRow' },
                     h(
                       'div',
                       { className: 'zw-tidyRowBody' },
-                      h('div', { className: 'zw-tidyRowTitle' }, node.title),
-                      h('div', { className: 'zw-tidyRowMeta' }, labelOf(t, meta.nodeTypes, node.nodeType, 'type'))
+                      h('div', { className: 'zw-tidyRowTitle' }, entry.title),
+                      h('div', { className: 'zw-tidyRowMeta' }, labelOf(t, meta.entryTypes, entry.type, 'type'))
                     ),
                     h(
                       'div',
@@ -11076,16 +11319,27 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                         {
                           type: 'button',
                           className: 'zw-btn zw-btnSm zw-btnPrimary',
-                          onClick: () => props.onConfirmNode && props.onConfirmNode(node)
+                          disabled: props.busy,
+                          onClick: () => props.onSetStatus(entry.id, 'active')
                         },
-                        t('tidy.confirmNode')
+                        t('tidy.stillValid')
                       ),
                       h(
                         'button',
                         {
                           type: 'button',
                           className: 'zw-btn zw-btnSm zw-btnGhost',
-                          onClick: () => props.onOpenNode && props.onOpenNode(node.id)
+                          disabled: props.busy,
+                          onClick: () => props.onSetStatus(entry.id, 'deprecated')
+                        },
+                        t('tidy.outdated')
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'zw-btn zw-btnSm zw-btnGhost',
+                          onClick: () => props.onOpen(entry.id)
                         },
                         t('tidy.openEntry')
                       )
@@ -11098,10 +11352,11 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             TidyCard,
             {
               t: t,
-              icon: 'copy',
+              icon: 'layers',
               title: t('tidy.duplicateNodes'),
               count: duplicateNodes.length,
-              hint: t('tidy.duplicateNodesHint')
+              hint: t('tidy.duplicateNodesHint'),
+              footer: moreRow(duplicateNodes.length, report.duplicateNodeCount || 0)
             },
             duplicateNodes.length
               ? duplicateNodes.map((pair, index) =>
@@ -11140,7 +11395,6 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         )
       )
     }
-
     function RecallView(props) {
       const t = props.t
       const recalls = props.recalls || []
@@ -13144,7 +13398,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             )
           )
         ),
-        // 自动记忆：每轮对话结束把这一轮整理成「待确认」候选，确认前不进正式库。
+        // 自动记忆：每轮结束先判断该不该记（新建 / 并进老记忆 / 不记），新建的先落候选。
         h(
           'section',
           { className: 'zw-setCard' },
@@ -13352,6 +13606,70 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
     }
 
     // 命名集合的挂靠弹窗：给集合起名，并决定它挂在哪个知识对象下面。
+    // 按主题归类的预览：先把要建的集合列出来，人点一下才真的建。
+    function AutoGroupsDialog(props) {
+      const t = props.t
+      const groups = props.groups || []
+      return h(
+        Modal,
+        {
+          title: t('auto.title'),
+          icon: 'sparkle',
+          onClose: props.onClose,
+          closeLabel: t('action.close'),
+          footer: h(
+            React.Fragment,
+            null,
+            h('span', { className: 'zw-modalFootSpacer' }),
+            h(
+              'button',
+              { type: 'button', className: 'zw-btn zw-btnSm zw-btnGhost', onClick: props.onClose },
+              t('action.cancel')
+            ),
+            groups.length
+              ? h(
+                  'button',
+                  { type: 'button', className: 'zw-btn zw-btnSm zw-btnPrimary', onClick: props.onApply },
+                  t('auto.create')
+                )
+              : null
+          )
+        },
+        h(
+          'div',
+          { className: 'zw-tidy' },
+          h('p', { className: 'zw-tidyHint' }, t('auto.hint')),
+          groups.length
+            ? h(
+                'div',
+                { className: 'zw-tidyGrid' },
+                groups.map((group) =>
+                  h(
+                    'div',
+                    { className: 'zw-tidyRow', key: group.key },
+                    h(
+                      'div',
+                      { className: 'zw-tidyRowBody' },
+                      h('div', { className: 'zw-tidyRowTitle' }, group.name),
+                      h(
+                        'div',
+                        { className: 'zw-tidyRowMeta' },
+                        (group.anchorTitle ? t('auto.anchor') + ' ' + group.anchorTitle + ' · ' : '') +
+                          group.count +
+                          ' ' +
+                          t('auto.members') +
+                          (group.sampleTitles && group.sampleTitles.length
+                            ? ' · ' + group.sampleTitles.join(' / ')
+                            : '')
+                      )
+                    )
+                  )
+                )
+              )
+            : h('div', { className: 'zw-empty' }, t('auto.empty'))
+        )
+      )
+    }
     function FrameDialog(props) {
       const t = props.t
       const meta = props.meta || {}
@@ -13475,6 +13793,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
       const [assist, setAssist] = useState({ entryId: '', action: '', result: null, error: '', busy: false })
       const [tidyReport, setTidyReport] = useState(null)
       const [tidyBusy, setTidyBusy] = useState(false)
+      // 每个页面进来只自动拉一次报告；库变了会把它清掉并允许再拉。
+      const tidyAsked = useRef(false)
       const [showHidden, setShowHidden] = useState(false)
       const [projectPick, setProjectPick] = useState(false)
       const [pickedProjects, setPickedProjects] = useState([])
@@ -13554,6 +13874,9 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
           try {
             const result = await mutateState(payload)
             applyState(result)
+            // 库变了，整理报告就过期了：待确认/整理中心会自己重新拉一次。
+            setTidyReport(null)
+            tidyAsked.current = false
             if (message) notify(message, 'ok')
             return result
           } catch (err) {
@@ -13566,6 +13889,54 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         [applyState, notify, t]
       )
 
+
+      // 正文重写要调模型：单条与批量都走同一个动作，成功后库会刷回来。
+      const [rewriteBusy, setRewriteBusy] = useState(false)
+      const [autoGroups, setAutoGroups] = useState(null)
+      const rewriteMemory = useCallback(
+        async (id) => {
+          setRewriteBusy(true)
+          try {
+            await mutate({ action: 'entry-condense', id: id }, t('toast.condensed'))
+          } finally {
+            setRewriteBusy(false)
+          }
+        },
+        [mutate, t]
+      )
+      const rewritePendingMemories = useCallback(async () => {
+        setRewriteBusy(true)
+        try {
+          await mutate({ action: 'entry-condense-all' }, t('toast.condensedAll'))
+        } finally {
+          setRewriteBusy(false)
+        }
+      }, [mutate, t])
+      // 按主题归类：先出计划给人看，确认后才建集合。
+      const previewAutoGroups = useCallback(async () => {
+        try {
+          const body = await mutateState({ action: 'frame-auto', dryRun: true })
+          setAutoGroups((body && body.groups) || [])
+          setModal({ type: 'autoGroups' })
+        } catch (error) {
+          notify(isOfflineError(error) ? t('error.offline') : errorText(error, t('error.load')), 'error')
+        }
+      }, [mutateState, notify, t])
+
+      const applyAutoGroups = useCallback(async () => {
+        const count = (autoGroups || []).length
+        setModal(null)
+        setAutoGroups(null)
+        const result = await mutate({ action: 'frame-auto', dryRun: false }, t('auto.created', { n: count }))
+        // 宿主把成员坐标重排了：把新布局和刚建的框交给关系图，让它立刻对准新区域。
+        if (result && result.layout && typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+          const createdIds = new Set((result.created || []).map((item) => item.id))
+          const rects = (result.frames || [])
+            .filter((frame) => createdIds.has(frame.id) && frame.rect)
+            .map((frame) => frame.rect)
+          window.dispatchEvent(new window.CustomEvent('zw:frame-layout', { detail: { layout: result.layout, rects } }))
+        }
+      }, [autoGroups, mutate, t])
       const meta = data.meta || DEFAULT_META
       const entries = data.entries || []
       const nodes = data.nodes || []
@@ -13660,11 +14031,12 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         [entryById, relations, collections]
       )
 
+      // 服务端把报告放在 `report` 里；早期版本放在 `result` 里，两个都认。
       const loadTidy = useCallback(async (quiet) => {
         setTidyBusy(true)
         try {
-          const result = await mutateState({ action: 'memory-tidy' })
-          setTidyReport(result.result || null)
+          const body = await mutateState({ action: 'memory-tidy' })
+          setTidyReport((body && (body.report || body.result)) || null)
           if (!quiet) notify(t('toast.tidyRefreshed'), 'ok')
         } catch (err) {
           notify(isOfflineError(err) ? t('error.offline') : errorText(err, t('error.write')), 'error')
@@ -13678,8 +14050,10 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         if (busy) return
         setBusy('tidy-apply')
         try {
-          const result = await mutateState({ action: 'tidy-apply', dryRun: true })
-          const counts = (result && result.counts) || { merges: 0, relations: 0 }
+          const body = await mutateState({ action: 'tidy-apply', dryRun: true })
+          // 服务端把计划包在 `result` 里；老接口直接返回计划本身，两个都认。
+          const plan = (body && (body.result || body.report)) || body || {}
+          const counts = (plan && plan.counts) || { merges: 0, relations: 0 }
           if (!counts.merges && !counts.relations) {
             notify(t('tidy.autoNothing'), 'ok')
             return
@@ -13688,8 +14062,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             type: 'autoTidy',
             plan: {
               counts: counts,
-              merges: (result && result.merges) || [],
-              relations: (result && result.relations) || []
+              merges: (plan && plan.merges) || [],
+              relations: (plan && plan.relations) || []
             }
           })
         } catch (err) {
@@ -13711,8 +14085,16 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         [loadTidy, mutate, notify, t]
       )
 
+      // 进页面时拉一次报告。拉失败不要反复重试：每个页面只自动发一次，之后靠刷新按钮。
       useEffect(() => {
-        if (nav.kind === 'tidy' && !tidyReport && !tidyBusy) loadTidy(true)
+        tidyAsked.current = false
+      }, [nav.kind])
+
+      useEffect(() => {
+        if (nav.kind !== 'tidy' && nav.kind !== 'inbox') return
+        if (tidyReport || tidyBusy || tidyAsked.current) return
+        tidyAsked.current = true
+        loadTidy(true)
       }, [nav.kind, tidyReport, tidyBusy, loadTidy])
 
       const confirmAllCandidateNodes = useCallback(
@@ -13809,6 +14191,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         [applyState, notify, t]
       )
 
+
       const projectCounts = useMemo(() => {
         const counts = {}
         projects.forEach((project) => {
@@ -13871,9 +14254,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
 
       const navEntries = useMemo(() => {
         let list = entries.slice()
-        if (nav.kind === 'inbox') {
-          list = list.filter((entry) => entry.status === 'draft' || entry.status === 'pending')
-        } else if (nav.kind === 'favorites') {
+        if (nav.kind === 'favorites') {
           list = list.filter((entry) => entry.favorite)
         } else if (nav.kind === 'project') {
           list = list.filter((entry) => entry.projectId === nav.id)
@@ -14261,6 +14642,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         },
         [applyState, notify, t]
       )
+
 
       const archiveNode = useCallback(
         async (node) => {
@@ -14978,8 +15360,18 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             onOpen: openEntry
           })
         }
-        if (nav.kind === 'tidy') {
-          return h(TidyView, {
+        if (nav.kind === 'inbox') {
+          return h(InboxView, {
+            t: t,
+            meta: meta,
+            report: tidyReport,
+            busy: tidyBusy || rewriteBusy,
+            onRefresh: loadTidy,
+            onOpen: openEntry,
+            onRewrite: rewriteMemory,
+            onRewriteAll: rewritePendingMemories,
+            onConfirmMemory: (id) => setStatus(id, 'active'),
+            onDiscard: (id) => setStatus(id, 'archived'),
             onConfirmNode: confirmCandidateNode,
             onConfirmAllNodes: confirmAllCandidateNodes,
             onOpenNode: (id) => {
@@ -14989,10 +15381,17 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                 openKnowledgeNode(node)
               }
             },
+            onDecideRelation: decideRelation,
+            onDecideProposal: decideProposal
+          })
+        }
+        if (nav.kind === 'tidy') {
+          return h(TidyView, {
             onMergeNodes: (aId, bId) => {
               const node = nodeById.get(aId)
               if (node) setModal({ type: 'nodeMerge', node: node, defaultTargetId: bId })
             },
+            onSetStatus: setStatus,
             t: t,
             meta: meta,
             report: tidyReport,
@@ -15000,9 +15399,6 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             onRefresh: loadTidy,
             onAutoTidy: previewAutoTidy,
             onOpen: openEntry,
-            onDecideProposal: decideProposal,
-            onConfirmRelation: (id) => decideRelation(id, 'confirmed'),
-            onRejectRelation: (id) => decideRelation(id, 'rejected'),
             onMerge: mergeEntries
           })
         }
@@ -15068,6 +15464,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         }        if (nav.kind === 'graph') {
           return h(GraphView, {
             key: nav.id || 'graph',
+            onAutoGroups: previewAutoGroups,
             t: t,
             meta: meta,
             entries: visibleEntries,
@@ -15245,7 +15642,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             nav: nav,
             collapsed: railCollapsed,
             stats: stats,
-            tidyCount: (stats.pendingProposals || 0) + (stats.suggestedRelations || 0) + (stats.inbox || 0),
+            // 两个徽标各算各的：待确认=未生效候选，整理中心=库里的毛病，别把同一批数两遍。
+            tidyCount: stats.review || 0,
             projects: projects,
             projectCounts: projectCounts,
             projectPick: projectPick,
@@ -15309,7 +15707,13 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                       ? t('graph.subtitle')
                       : nav.kind === 'knowledge'
                         ? visibleNodes.length + ' ' + t('kn.objects')
-                        : navEntries.length + ' ' + t('common.items')
+                        : nav.kind === 'inbox'
+                          ? (stats.inbox || 0) + ' ' + t('common.items')
+                          : nav.kind === 'tidy'
+                            ? (stats.review || 0) + ' ' + t('common.items')
+                            : nav.kind === 'recall'
+                              ? recalls.length + ' ' + t('common.items')
+                              : navEntries.length + ' ' + t('common.items')
                   )
                 ),
                 h(
@@ -15531,6 +15935,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             nodesOf: (entry) => nodes.filter((node) => (node.relatedMemoryIds || []).indexOf(entry.id) >= 0),
             onOpenNode: openKnowledgeNode,
             onDelete: deleteEntry,
+            onRewrite: rewriteMemory,
             assist: {
               busy: assist.busy && assist.entryId === selectedId,
               action: assist.entryId === selectedId ? assist.action : '',
@@ -15647,6 +16052,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
               saving: busy === 'entry-save',
               onSave: saveEntry,
               onDelete: deleteEntry,
+            onRewrite: rewriteMemory,
               onClose: () => setModal(null)
             })
           : null,
@@ -15879,7 +16285,17 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                 h('p', { className: 'zw-autoTidyHint' }, t('tidy.autoHint'))
               ))
           : null,
-        modal && modal.type === 'frameName'
+        modal && modal.type === 'autoGroups'
+          ? h(AutoGroupsDialog, {
+              t: t,
+              groups: autoGroups || [],
+              onApply: applyAutoGroups,
+              onClose: () => {
+                setModal(null)
+                setAutoGroups(null)
+              }
+            })
+          : null,        modal && modal.type === 'frameName'
           ? h(FrameDialog, {
               t: t,
               meta: data.meta,

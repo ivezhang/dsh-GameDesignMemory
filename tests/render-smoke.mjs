@@ -501,15 +501,19 @@ function applyPost(input) {
   }
   if (input.action === 'tidy-apply') {
     if (input.dryRun !== false) {
+      // 真实服务端把计划包在 result 里；这里保持一致，别再让 mock 比服务端更宽容。
       return {
-        kind: 'tidy-apply',
-        dryRun: true,
-        merges: [{ targetId: 'mem_a', targetTitle: '星云勘测：掉落权重', removedId: 'mem_b', removedTitle: '星云勘测：掉落权重调整', score: 18 }],
-        relations: [{ id: 'rel_a', sourceTitle: 'A', targetTitle: 'B', relationType: 'references', confidence: 0.95 }],
-        counts: { merges: 1, relations: 1 }
+        ok: true,
+        result: {
+          kind: 'tidy-apply',
+          dryRun: true,
+          merges: [{ targetId: 'mem_a', targetTitle: '星云勘测：掉落权重', removedId: 'mem_b', removedTitle: '星云勘测：掉落权重调整', score: 18 }],
+          relations: [{ id: 'rel_a', sourceTitle: 'A', targetTitle: 'B', relationType: 'references', confidence: 0.95 }],
+          counts: { merges: 1, relations: 1 }
+        }
       }
     }
-    return { kind: 'tidy-apply', dryRun: false, merges: [], relations: [], counts: { merges: 1, relations: 1 } }
+    return { ok: true, result: { kind: 'tidy-apply', dryRun: false, merges: [], relations: [], counts: { merges: 1, relations: 1 } } }
   }
   if (input.action === 'frame-save') {
     live.frames = live.frames || []
@@ -714,7 +718,17 @@ function applyPost(input) {
     const entry = live.entries.find((item) => item.id === input.id)
     if (entry) entry.status = input.status
   }
-  if (input.action === 'entry-protect' && input.level) {
+  if (input.action === 'entry-condense') {
+    const entry = live.entries.find((item) => item.id === input.id)
+    if (entry) entry.content = '已重写：' + entry.title
+  }
+  if (input.action === 'entry-condense-all') {
+    live.entries
+      .filter((item) => item.status === 'pending')
+      .forEach((item) => {
+        item.content = '已重写：' + item.title
+      })
+  }  if (input.action === 'entry-protect' && input.level) {
     const entry = live.entries.find((item) => item.id === input.id)
     if (entry) entry.protectionLevel = input.level
   }
@@ -734,18 +748,76 @@ function applyPost(input) {
       entry.evidenceCount = entry.evidence.length
     }
   }
+  if (input.action === 'frame-auto') {
+    if (input.dryRun === false) {
+      // 只回执创建结果：这条用例验的是「点确认会发实跑请求」，不改动画布状态，
+      // 免得后续依赖现有集合几何的用例被新集合带偏。
+      return Object.assign(payload(), {
+        created: [
+          {
+            id: 'frm_auto_1',
+            name: '战斗节奏',
+            count: Math.min(2, live.entries.length)
+          }
+        ],
+        groups: []
+      })
+    }
+    return Object.assign(payload(), {
+      created: [],
+      groups: [
+        {
+          key: 'node:knd_smoke',
+          name: '战斗节奏',
+          nodeId: 'knd_smoke',
+          anchorTitle: '战斗节奏',
+          count: 2,
+          sampleTitles: ['普通关 90 秒', '精英怪转场']
+        },
+        {
+          key: 'domain:combat',
+          name: '战斗合集',
+          nodeId: '',
+          anchorTitle: '',
+          count: 3,
+          sampleTitles: []
+        }
+      ]
+    })
+  }
   if (input.action === 'memory-tidy') {
     return {
       ok: true,
-      result: {
+      report: {
         duplicates: [],
         orphans: [],
         pendingProposals: [],
         suggestedRelations: [],
-        pendingRelations: 0,
-        pendingMemories: 0,
+        pendingRelations: 2,
+        pendingMemories: 2,
+        pendingEntries: [
+          {
+            id: 'mem_cand_1',
+            title: '候选记忆一',
+            type: 'decision',
+            source: { kind: 'ai', label: '自动观察：dsh:sess_smoke' },
+            updatedAt: new Date().toISOString()
+          },
+          {
+            id: 'mem_cand_2',
+            title: '候选记忆二',
+            type: 'rule',
+            source: { kind: 'ai', label: '自动观察：dsh:sess_smoke' },
+            updatedAt: new Date().toISOString()
+          }
+        ],
         reviewMemories: 0,
         protectedCount: 0,
+        candidateNodeCount: 2,
+        duplicateCount: 0,
+        orphanCount: 0,
+        duplicateNodeCount: 0,
+        reviewEntries: [],
         candidateNodes: [
           { id: 'knd_cand_1', title: '候选对象一', nodeType: 'concept', reason: '自动观察命中' },
           { id: 'knd_cand_2', title: '候选对象二', nodeType: 'workflow', reason: '自动观察命中' }
@@ -1125,7 +1197,6 @@ check(nodes.length >= entries.length, 'graph nodes: ' + nodes.length + '/' + ent
 check(byClass('zw-hull').length === collections.filter((c) => c.memberIds.length).length, 'collection hulls: ' + byClass('zw-hull').length)
 check(byClass('zw-graphToolbar').length === 1, 'graph toolbar rendered')
 check(byClass('zw-toolBtn').length >= 4, 'graph tools: ' + byClass('zw-toolBtn').length)
-
 // graph: link tool → relation-create
 function graphView() {
   const layer = findAll((node) => /translate\(([-\d.]+),([-\d.]+)\) scale\(([-\d.]+)\)/.test(String(node.props && node.props.transform || '')))[0]
@@ -1277,6 +1348,7 @@ const deleteBtn = () => {
   let hit = null
   walk(byClass('zw-detail')[0], (node) => {
     if (hit || !node.props || typeof node.props.onClick !== 'function') return
+    if (node.type !== 'button') return
     const text = textOf(node)
     if (text.includes(ZH['action.delete'])) hit = node
   })
@@ -1400,7 +1472,7 @@ const scopeBadge = byClass('zw-badgeNeutral').find(
 )
 check(Boolean(scopeBadge), 'scope badge rendered: ' + JSON.stringify(scopeBadges.slice(0, 6)))
 
-// tidy center
+// 整理中心：只留库里的毛病（重复 / 孤立 / 待复核 / 重复对象）
 const tidyNav = byClass('zw-navItem').find((node) => textOf(node).includes(ZH['nav.tidy']))
 check(Boolean(tidyNav), 'nav item for the tidy center')
 if (tidyNav) {
@@ -1409,12 +1481,85 @@ if (tidyNav) {
 }
 check(posts.some((post) => post.action === 'memory-tidy'), 'tidy center asks for the tidy report')
 check(byClass('zw-tidy').length === 1, 'tidy view rendered')
-check(byClass('zw-tidyCard').length >= 4, 'tidy cards: ' + byClass('zw-tidyCard').length)
-check(byClass('zw-tidyCard').length >= 6, 'tidy adds candidate and duplicate object cards')
+check(byClass('zw-tidyCard').length === 4, 'tidy cards: ' + byClass('zw-tidyCard').length)
+check(
+  findAll((node) => textOf(node).includes(ZH['tidy.nodeCandidates'])).length === 0,
+  'tidy no longer mixes in pending candidates'
+)
+check(
+  findAll((node) => node.type === 'button' && textOf(node).trim() === ZH['tidy.confirmAllNodes']).length === 0,
+  'the tidy center no longer batch-confirms candidates'
+)
+
+// 待整理：未生效的候选，就地确认或丢弃
+const inboxNav = byClass('zw-navItem').find((node) => textOf(node).includes(ZH['nav.inbox']))
+check(Boolean(inboxNav), 'nav item for the inbox')
+if (inboxNav) {
+  click(inboxNav)
+  await settle(21)
+}
+check(
+  findAll((node) => textOf(node).includes(ZH['inbox.sub'])).length >= 1,
+  'the inbox explains what it holds'
+)
+check(byClass('zw-tidyCard').length === 4, 'inbox cards: ' + byClass('zw-tidyCard').length)
+check(
+  findAll((node) => textOf(node).includes('候选记忆一')).length >= 1,
+  'candidate memories are listed in the inbox'
+)
+const confirmFirst = findAll(
+  (node) => node.type === 'button' && textOf(node).trim() === ZH['action.confirm']
+)[0]
+check(Boolean(confirmFirst), 'a candidate can be confirmed in place')
+if (confirmFirst) {
+  const before = posts.length
+  click(confirmFirst)
+  await settle(8)
+  check(
+    posts.slice(before).some((post) => post.action === 'entry-status' && post.status === 'active'),
+    'confirming a candidate makes it active'
+  )
+}
+const discardFirst = findAll(
+  (node) => node.type === 'button' && textOf(node).trim() === ZH['inbox.discard']
+)[0]
+check(Boolean(discardFirst), 'a candidate can be discarded in place')
+if (discardFirst) {
+  const before = posts.length
+  click(discardFirst)
+  await settle(8)
+  check(
+    posts.slice(before).some((post) => post.action === 'entry-status' && post.status === 'archived'),
+    'discarding a candidate only archives it'
+  )
+}
 const confirmAll = findAll(
   (node) => node.type === 'button' && textOf(node).trim() === ZH['tidy.confirmAllNodes']
 )[0]
-check(Boolean(confirmAll), 'tidy center offers batch confirm for candidates')
+const rewriteFirst = findAll(
+  (node) => node.type === 'button' && textOf(node).trim() === ZH['inbox.rewrite']
+)[0]
+check(Boolean(rewriteFirst), 'a candidate can be rewritten in place')
+if (rewriteFirst) {
+  const before = posts.length
+  click(rewriteFirst)
+  await settle(8)
+  const asked = posts.slice(before).filter((post) => post.action === 'entry-condense')
+  check(asked.length === 1 && Boolean(asked[0].id), 'rewriting a candidate asks the model for a shorter body')
+}
+const rewriteAll = findAll(
+  (node) => node.type === 'button' && textOf(node).trim() === ZH['inbox.rewriteAll']
+)[0]
+check(Boolean(rewriteAll), 'the inbox can rewrite the whole candidate list')
+if (rewriteAll) {
+  const before = posts.length
+  click(rewriteAll)
+  await settle(8)
+  check(
+    posts.slice(before).some((post) => post.action === 'entry-condense-all'),
+    'batch rewrite posts the batch action'
+  )
+}check(Boolean(confirmAll), 'the inbox offers batch confirm for candidates')
 if (confirmAll) {
   const before = posts.length
   confirmAll.props.onClick()
@@ -1422,7 +1567,10 @@ if (confirmAll) {
   const confirmed = posts.slice(before).filter((post) => post.action === 'node-save' && post.status === 'active')
   check(confirmed.length >= 2, 'batch confirm activates every candidate object')
 }
-
+if (tidyNav) {
+  click(tidyNav)
+  await settle(21)
+}
 const autoTidy = findAll((node) => node.type === 'button' && textOf(node).trim() === ZH['tidy.auto'])[0]
 check(Boolean(autoTidy), 'tidy center offers the AI one-click tidy button')
 if (autoTidy) {
@@ -1931,7 +2079,8 @@ async function workspaceChecks() {
     }
 
     // 老数据：没有 rect 的框也要能点选、能删（之前只有隐形成员，没法操作）。
-    const legacyHull = byClass('zw-hullOutline').find((node) => node.props && String(node.props.d || '').length > 40)
+    // 只认带 onClick 的那一个：画过 rect 的框走指针拖拽，没有 onClick。
+    const legacyHull = byClass('zw-hullOutline').find((node) => node.props && typeof node.props.onClick === 'function')
     if (legacyHull) {
       const beforeLegacy = posts.filter((post) => post.action === 'frame-delete').length
       if (legacyHull.props.onClick) legacyHull.props.onClick({ stopPropagation() {} })
@@ -1942,6 +2091,37 @@ async function workspaceChecks() {
       await settle(8)
       const afterLegacy = posts.filter((post) => post.action === 'frame-delete').length
       check(afterLegacy === beforeLegacy + 1, 'legacy area can be deleted with the delete key')
+    }
+
+    // 按主题归类：先看计划，点确认才真的建集合
+    const autoBtn = findAll(
+      (node) => node.type === 'button' && node.props && node.props.title === ZH['graph.autoCollections']
+    )[0]
+    check(Boolean(autoBtn), 'graph offers grouping by theme')
+    if (autoBtn) {
+      click(autoBtn)
+      await settle(6)
+      check(
+        posts.some((post) => post.action === 'frame-auto' && post.dryRun === true),
+        'grouping asks for a plan first'
+      )
+      check(
+        findAll((node) => textOf(node).includes('战斗合集')).length >= 1,
+        'the plan lists a domain collection'
+      )
+      const createBtn = findAll(
+        (node) => node.type === 'button' && textOf(node).includes(ZH['auto.create'])
+      )[0]
+      check(Boolean(createBtn), 'the plan can be confirmed')
+      if (createBtn) {
+        click(createBtn)
+        await settle(8)
+        check(
+          posts.some((post) => post.action === 'frame-auto' && post.dryRun === false),
+          'confirming creates the collections'
+        )
+        check(byClass('zw-modal').length === 0, 'the dialog closes after creating')
+      }
     }
   }
 }

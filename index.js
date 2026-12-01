@@ -96,7 +96,7 @@ const CHANGE_LABEL = {
 const PROPOSAL_STATUSES = ['pending', 'accepted', 'rejected', 'superseded']
 
 const PROPOSAL_STATUS_LABEL = {
-  pending: '待确认',
+  pending: '待决策',
   accepted: '已接受',
   rejected: '已拒绝',
   superseded: '已失效'
@@ -145,7 +145,7 @@ const STATUSES = ['draft', 'pending', 'review', 'active', 'deprecated', 'archive
 
 const STATUS_LABEL = {
   draft: '草稿',
-  pending: '待确认',
+  pending: '候选',
   review: '待复核',
   active: '已生效',
   deprecated: '已废弃',
@@ -154,7 +154,7 @@ const STATUS_LABEL = {
 
 const STATUS_HINT = {
   draft: '还没整理完，先放着',
-  pending: '等确认，还没生效',
+  pending: 'AI 提的候选，还没生效',
   review: 'AI 觉得可能需要更新，等你复核',
   active: '已经生效，可以作为依据',
   deprecated: '被替代或不再适用',
@@ -329,7 +329,7 @@ const RELATION_ENDS = ['memory', 'node']
 
 
 const RELATION_STATUS_LABEL = {
-  suggested: 'AI 建议',
+  suggested: '建议',
   confirmed: '已确认',
   rejected: '已拒绝'
 }
@@ -1598,6 +1598,202 @@ function frameAnchorId(store, raw) {
   return (store.nodes || []).some((node) => node.id === id) ? id : ''
 }
 
+// 自动归类：优先按人自己整理好的记忆集合归组——集合就是已经拍好的主题。
+// 已经属于某个记忆区的记忆不动，名字或锚点撞了也不重复建，所以可以反复点。
+function autoCollectionPlan(store) {
+  const entries = (store.entries || []).filter((entry) => entry.status === 'active')
+  const live = new Set(entries.map((entry) => entry.id))
+  const claimed = new Set()
+  for (const frame of store.frames || []) {
+    for (const id of frame.memberIds || []) if (live.has(id)) claimed.add(id)
+  }
+  const usedNames = new Set((store.frames || []).map((frame) => frame.name))
+  const anchored = new Set((store.frames || []).map((frame) => frame.nodeId).filter(Boolean))
+  const uniqueName = (base) => {
+    const root = cleanLine(base, LIMITS.frameName) || '主题集合'
+    let name = root
+    let index = 2
+    while (usedNames.has(name)) {
+      const suffix = ' ' + index
+      name = root.slice(0, LIMITS.frameName - suffix.length) + suffix
+      index += 1
+    }
+    usedNames.add(name)
+    return name
+  }
+  const pickMembers = (ids) =>
+    ids.filter((id) => live.has(id) && !claimed.has(id)).slice(0, LIMITS.frameMembers)
+  const groups = []
+
+  // 第一层：按人自己的记忆集合归组（至少两条）。
+  for (const collection of store.collections || []) {
+    if (groups.length >= 12) break
+    const memberIds = pickMembers(collection.memberIds || [])
+    if (memberIds.length < 2) continue
+    memberIds.forEach((id) => claimed.add(id))
+    groups.push({
+      key: 'collection:' + collection.id,
+      name: uniqueName(collection.name),
+      nodeId: '',
+      anchorTitle: '',
+      color: collection.color,
+      memberIds,
+      source: 'collection'
+    })
+  }
+
+  // 第二层：挂在同一个知识对象下、又没进集合的记忆，按对象归组（至少两条）。
+  for (const node of store.nodes || []) {
+    if (groups.length >= 12) break
+    if (node.status === 'archived') continue
+    if (anchored.has(node.id)) continue
+    const memberIds = pickMembers(node.relatedMemoryIds || [])
+    if (memberIds.length < 2) continue
+    memberIds.forEach((id) => claimed.add(id))
+    groups.push({
+      key: 'node:' + node.id,
+      name: uniqueName(node.title),
+      nodeId: node.id,
+      anchorTitle: node.title,
+      memberIds,
+      source: 'node'
+    })
+  }
+
+  // 第三层：还是散着的，按领域兜底（至少三条）。
+  const byDomain = new Map()
+  for (const entry of entries) {
+    if (claimed.has(entry.id)) continue
+    const domains = entry.domains && entry.domains.length ? entry.domains : ['_none']
+    for (const domain of domains) {
+      if (!byDomain.has(domain)) byDomain.set(domain, [])
+      byDomain.get(domain).push(entry.id)
+    }
+  }
+  const ordered = Array.from(byDomain.entries()).sort((left, right) => right[1].length - left[1].length)
+  for (const [domain, ids] of ordered) {
+    if (groups.length >= 12) break
+    const memberIds = pickMembers(ids)
+    if (memberIds.length < 3) continue
+    const label = domain === '_none' ? '未归类记忆' : DOMAIN_LABEL[domain] || domain
+    memberIds.forEach((id) => claimed.add(id))
+    groups.push({
+      key: 'domain:' + domain,
+      name: uniqueName(label + '合集'),
+      nodeId: '',
+      anchorTitle: '',
+      memberIds,
+      source: 'domain'
+    })
+  }
+  return groups
+}
+
+function autoFrameSummary(store, groups) {
+  const titles = new Map((store.entries || []).map((entry) => [entry.id, entry.title]))
+  return groups.map((group) => ({
+    key: group.key,
+    name: group.name,
+    nodeId: group.nodeId,
+    anchorTitle: group.anchorTitle,
+    count: group.memberIds.length,
+    sampleTitles: group.memberIds
+      .slice(0, 3)
+      .map((id) => titles.get(id))
+      .filter(Boolean)
+  }))
+}
+
+// dryRun 只算不写；实跑时才补坐标、画框、落库。
+// relayout 默认开启：把同主题成员收拢成紧凑的一簇，框才不会互相压在一起。
+function autoCreateFrames(store, dryRun, relayout) {
+  const groups = autoCollectionPlan(store)
+  const summary = autoFrameSummary(store, groups)
+  if (dryRun) return { dryRun: true, groups: summary, created: [] }
+
+  if (!store.layout || typeof store.layout !== 'object') store.layout = { positions: {}, hidden: [], updatedAt: isoNow() }
+  if (!store.layout.positions || typeof store.layout.positions !== 'object') store.layout.positions = {}
+  const positions = store.layout.positions
+  const pack = relayout !== false
+  // 新簇统一落到现有布局下方，按网格排开，避免和已经摆好的节点、旧记忆区叠在一起。
+  let baseY = 140
+  for (const point of Object.values(positions)) {
+    const y = Number(point && point.y)
+    if (Number.isFinite(y) && y + 260 > baseY) baseY = Math.round(y + 260)
+  }
+  if (pack) baseY += 180
+  const gridColumns = Math.min(3, Math.max(1, groups.length))
+  const cellWidth = 740
+  const rowHeights = []
+  groups.forEach((group, index) => {
+    const columns = group.memberIds.length > 4 ? 3 : 2
+    const row = Math.floor(index / gridColumns)
+    const rows = Math.ceil(group.memberIds.length / columns)
+    rowHeights[row] = Math.max(rowHeights[row] || 0, rows * 170 + 100)
+  })
+  const rowTops = []
+  rowHeights.forEach((height, index) => {
+    rowTops[index] = index === 0 ? baseY : rowTops[index - 1] + rowHeights[index - 1] + 180
+  })
+  let cursor = baseY
+
+  const created = []
+  groups.forEach((group, groupIndex) => {
+    if ((store.frames || []).length >= LIMITS.frames) return
+    const columns = group.memberIds.length > 4 ? 3 : 2
+    const gridX = 140 + (groupIndex % gridColumns) * cellWidth
+    const gridY = rowTops[Math.floor(groupIndex / gridColumns)]
+    const memberPositions = []
+    group.memberIds.forEach((id, index) => {
+      if (pack) {
+        const point = {
+          x: gridX + (index % columns) * 260,
+          y: gridY + Math.floor(index / columns) * 170
+        }
+        positions[id] = point
+        memberPositions.push(point)
+        return
+      }
+      const existing = positions[id]
+      if (existing && Number.isFinite(Number(existing.x)) && Number.isFinite(Number(existing.y))) {
+        memberPositions.push({ x: Math.round(Number(existing.x)), y: Math.round(Number(existing.y)) })
+        return
+      }
+      const point = {
+        x: 140 + (index % columns) * 230,
+        y: cursor + Math.floor(index / columns) * 150
+      }
+      positions[id] = point
+      memberPositions.push(point)
+    })
+    const xs = memberPositions.map((point) => point.x)
+    const ys = memberPositions.map((point) => point.y)
+    const rect = {
+      x: Math.min.apply(null, xs) - 60,
+      y: Math.min.apply(null, ys) - 50,
+      w: Math.max.apply(null, xs) - Math.min.apply(null, xs) + 120,
+      h: Math.max.apply(null, ys) - Math.min.apply(null, ys) + 100
+    }
+    const frame = {
+      id: newFrameId(),
+      name: group.name,
+      note: '',
+      color: normalizeCollectionColor(group.color || '', (store.frames || []).length + created.length),
+      rect,
+      nodeId: group.nodeId,
+      memberIds: group.memberIds.slice(),
+      createdAt: isoNow(),
+      updatedAt: isoNow()
+    }
+    store.frames.push(frame)
+    created.push({ id: frame.id, name: frame.name, count: frame.memberIds.length, nodeId: frame.nodeId })
+    if (!pack) cursor += Math.ceil(group.memberIds.length / columns) * 150 + 220
+  })
+  pruneFrameMembers(store)
+  store.layout.updatedAt = isoNow()
+  return { dryRun: false, groups: summary, created }
+}
+
 function collectionIdsOf(store, entryId) {
   return store.collections.filter((collection) => collection.memberIds.includes(entryId)).map((collection) => collection.id)
 }
@@ -1923,7 +2119,7 @@ function suggestCollections(store, projectId) {
     }
     pushProposal(label, group, topTags.map(([tag]) => tag), [
       '共同领域：' + label,
-      '共 ' + group.length + ' 条记忆，其中 ' + group.filter((entry) => entry.status === 'pending').length + ' 条待确认'
+      '共 ' + group.length + ' 条记忆，其中 ' + group.filter((entry) => entry.status === 'pending').length + ' 条候选'
     ])
     if (proposals.length >= 6) break
   }
@@ -3425,21 +3621,45 @@ function tidyReport(state) {
         source: relation.source
       }
     })
+  const candidateNodes = (state.nodes || []).filter((node) => node.status === 'candidate')
+  const duplicateNodes = duplicateNodePairs(state)
   return {
     kind: 'tidy',
     duplicates: duplicates.slice(0, 8),
+    duplicateCount: duplicates.length,
     orphans: orphans.slice(0, 12),
+    orphanCount: orphans.length,
     pendingProposals,
+    pendingProposalCount: pendingProposals.length,
     suggestedRelations: suggestedRelations.slice(0, 30),
     pendingRelations: suggestedRelations.length,
     pendingMemories: state.entries.filter((entry) => entry.status === 'pending').length,
+    pendingEntries: state.entries
+      .filter((entry) => entry.status === 'pending')
+      .slice(0, 60)
+      .map((entry) => ({
+        id: entry.id,
+        title: entry.title,
+        type: entry.type,
+        source: entry.source,
+        updatedAt: entry.updatedAt
+      })),
     reviewMemories: state.entries.filter((entry) => entry.status === 'review').length,
-    protectedCount: state.entries.filter((entry) => entry.protectionLevel === 'protected').length,
-    candidateNodes: (state.nodes || [])
-      .filter((node) => node.status === 'candidate')
+    reviewEntries: state.entries
+      .filter((entry) => entry.status === 'review')
       .slice(0, 12)
-      .map((node) => ({ id: node.id, title: node.title, nodeType: node.nodeType, reason: node.description || '', projectId: node.projectId })),
-    duplicateNodes: duplicateNodePairs(state).slice(0, 8),
+      .map((entry) => ({ id: entry.id, title: entry.title, type: entry.type })),
+    protectedCount: state.entries.filter((entry) => entry.protectionLevel === 'protected').length,
+    candidateNodes: candidateNodes.slice(0, 12).map((node) => ({
+      id: node.id,
+      title: node.title,
+      nodeType: node.nodeType,
+      reason: node.description || '',
+      projectId: node.projectId
+    })),
+    candidateNodeCount: candidateNodes.length,
+    duplicateNodes: duplicateNodes.slice(0, 8),
+    duplicateNodeCount: duplicateNodes.length,
     nodes: (state.nodes || []).filter((node) => node.status !== 'merged').length
   }
 }
@@ -4582,22 +4802,31 @@ function computeStats(state) {
   const nodes = state.nodes || []
   const byNodeType = {}
   for (const node of nodes) byNodeType[node.nodeType] = (byNodeType[node.nodeType] || 0) + 1
+  // 「待确认」只放还没进库的东西：候选记忆、候选对象、建议关系、待确认的修改建议。
+  // 草稿是人自己写到一半的记忆，不算候选，单独计数（drafts），在列表里按状态筛。
+  const pendingMemories = state.entries.filter((entry) => entry.status === 'pending').length
+  const drafts = state.entries.filter((entry) => entry.status === 'draft').length
+  const candidateNodes = nodes.filter((node) => node.status === 'candidate').length
+  const suggestedRelations = state.relations.filter((relation) => relation.status === 'suggested').length
+  const pendingProposals = state.proposals.filter((proposal) => proposal.status === 'pending').length
   return {
     entries: state.entries.length,
     nodes: nodes.length,
     byNodeType,
-    candidateNodes: nodes.filter((node) => node.status === 'candidate').length,
+    candidateNodes,
     archivedNodes: nodes.filter((node) => node.status === 'archived').length,
     relations: state.relations.length,
-    suggestedRelations: state.relations.filter((relation) => relation.status === 'suggested').length,
+    suggestedRelations,
     confirmedRelations: state.relations.filter((relation) => relation.status === 'confirmed').length,
     proposedRelations: state.relations.filter((relation) => relation.source === 'ai' && relation.status === 'suggested').length,
     collections: state.collections.length,
     suggestedCollections: state.collections.filter((collection) => collection.status === 'suggested').length,
     projects: state.projects.length,
-    inbox: state.entries.filter((entry) => entry.status === 'draft' || entry.status === 'pending').length,
+    pendingMemories,
+    drafts,
+    inbox: pendingMemories + candidateNodes + suggestedRelations + pendingProposals,
     favorites: state.entries.filter((entry) => entry.favorite).length,
-    pendingProposals: state.proposals.filter((proposal) => proposal.status === 'pending').length,
+    pendingProposals,
     review: state.entries.filter((entry) => entry.status === 'review').length,
     protected: state.entries.filter((entry) => entry.protectionLevel === 'protected').length,
     confirmed: state.entries.filter((entry) => entry.protectionLevel === 'confirmed').length,
@@ -5449,7 +5678,7 @@ function searchToolDescription() {
     'query 走全文检索（标题/摘要/正文/标签/领域/类型名）；id 用于精确读取一条记忆的完整内容。',
     'type: decision 设计决策 / rule 设计规则 / assumption 设计假设 / question 设计问题 / proposal 设计方案 / reference 参考案例 / metric 数值数据 / retro 复盘结论 / process 流程约定。',
     'domain: combat 战斗 / growth 成长 / economy 经济 / level 关卡 / event 活动 / uiux 界面交互 / monetization 商业化 / social 社交 / operation 运营 / tech 技术。',
-    'status: draft 草稿 / pending 待确认 / active 已生效 / deprecated 已废弃 / archived 已归档。'
+    'status: draft 草稿 / pending 候选 / active 已生效 / deprecated 已废弃 / archived 已归档。'
   ].join('\n')
 }
 
@@ -5840,7 +6069,7 @@ function formatWriteResult(result, state) {
   }
   if (result.kind === 'tidy') {
     return (
-      '整理中心：待确认建议 ' + result.pendingProposals + ' 条 · 待确认关系 ' + result.pendingRelations +
+      '整理中心：修改建议 ' + result.pendingProposals + ' 条 · 建议关系 ' + result.pendingRelations +
       ' 条 · 候选记忆 ' + result.pendingMemories + ' 条 · 待复核 ' + result.reviewMemories + ' 条\n' +
       '疑似重复 ' + result.duplicates.length + ' 组 · 孤立记忆 ' + result.orphans.length + ' 条 · 固有约定 ' +
       result.protectedCount + ' 条'
@@ -5964,7 +6193,7 @@ export function apply(ctx) {
   let chain = Promise.resolve()
   // 用户选择的整理模型：provider + model。留空表示只用本地启发式整理。
   let modelRoute = { provider: '', model: '', enabled: false }
-  // 自动观察开关：每轮对话结束后把这一轮整理成「待确认」候选。默认开启。
+  // 自动观察开关：每轮结束后先判断该不该记（新建 / 并进老记忆 / 不记），新建的先落候选。默认开启。
   let autoObserve = true
 
   async function readConfig() {
@@ -6342,7 +6571,7 @@ export function apply(ctx) {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['entry', 'relations', 'collections'], description: '建议类型' },
-        text: { type: 'string', description: 'entry: 待整理的原始笔记' },
+        text: { type: 'string', description: 'entry: 待归纳的原始笔记' },
         title: { type: 'string', description: 'entry: 已知标题（可选）' },
         id: { type: 'string', description: 'relations: 记忆 id' },
         projectId: { type: 'string', description: 'collections: 只在这个项目里聚类' }
@@ -6648,6 +6877,7 @@ export function apply(ctx) {
         }
         return sendJson(res, 200, { ok: true, result })
       }
+
       if (action === 'memory-tidy' || action === 'tidy') {
         return sendJson(res, 200, { ok: true, report: tidyReport(state) })
       }
@@ -6760,7 +6990,134 @@ export function apply(ctx) {
         })
         return sendJson(res, 200, { ok: true, ...undone, ...serializeState(state), stats: stats(), undo: undoInfo(), storagePath: storageFile })
       }
-      const undoSnapshot = UNDOABLE_ACTIONS.has(action) ? cloneState() : null
+      // 收录与重写都要调模型，只能放在这里：applyAction 是同步的。
+      const modelReady = () => modelRoute.enabled && Boolean(modelRoute.provider) && Boolean(modelRoute.model)
+      const pushUndo = (snapshot) => {
+        if (!snapshot) return
+        undoStack.push({ state: snapshot, action: action, at: isoNow() })
+        if (undoStack.length > UNDO_LIMIT) undoStack.splice(0, undoStack.length - UNDO_LIMIT)
+      }
+      // 按主题归类：dryRun 只把计划回给前端预览，实跑才建记忆区。
+      if (action === 'frame-auto' || action === 'frame-auto-create') {
+        const dryRun = action === 'frame-auto-create' ? false : input.dryRun !== false
+        if (dryRun) {
+          const preview = autoCreateFrames(state, true)
+          return sendJson(res, 200, { ok: true, groups: preview.groups, created: [] })
+        }
+        const before = cloneState()
+        const result = await persist((current) => autoCreateFrames(current, false, input.relayout !== false))
+        pushUndo(before)
+        return sendJson(res, 200, {
+          ok: true,
+          groups: result.groups,
+          created: result.created,
+          ...serializeState(state),
+          stats: stats(),
+          undo: undoInfo(),
+          storagePath: storageFile
+        })
+      }
+      if (action === 'memory-observe') {
+        const result = await persist((current) => observeMemories(current, input))
+        let rewritten = 0
+        if (modelReady()) {
+          const fresh = (result.created || []).slice(0, 6)
+          for (const item of fresh) {
+            const entry = findEntry(state, item.id)
+            if (!entry) continue
+            const text = await rewriteMemoryText(entry.title, entry.content)
+            if (!text || text === entry.content) continue
+            await persist((current) => {
+              const target = findEntry(current, item.id)
+              if (!target) return {}
+              target.content = text
+              touchEntry(target, '正文被精简重写（收录时）')
+              return {}
+            })
+            rewritten += 1
+          }
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          ...result,
+          rewritten: rewritten,
+          ...serializeState(state),
+          stats: stats(),
+          undo: undoInfo(),
+          storagePath: storageFile
+        })
+      }
+      if (action === 'entry-condense') {
+        const id = cleanLine(input.id, 64)
+        const entry = mustEntry(state, id)
+        if (entry.protectionLevel === 'protected') {
+          throw httpError(400, 'protected-entry', '固有约定的正文不能自动改写')
+        }
+        if (!modelReady()) throw httpError(400, 'no-model', '先在设置里配一个整理用的模型')
+        const text = await rewriteMemoryText(entry.title, entry.content)
+        if (!text) throw httpError(502, 'model-failed', '模型没有返回可用的正文')
+        const snapshot = cloneState()
+        const done = await persist((current) => {
+          const target = findEntry(current, id)
+          if (!target) throw httpError(404, 'entry-not-found', '记忆不存在')
+          target.content = text
+          touchEntry(target, '正文被精简重写')
+          return { entry: target }
+        })
+        pushUndo(snapshot)
+        return sendJson(res, 200, {
+          ok: true,
+          ...done,
+          ...serializeState(state),
+          stats: stats(),
+          undo: undoInfo(),
+          storagePath: storageFile
+        })
+      }
+      if (action === 'entry-condense-all' || action === 'inbox-condense') {
+        if (!modelReady()) throw httpError(400, 'no-model', '先在设置里配一个整理用的模型')
+        const wanted = Array.isArray(input.ids) ? input.ids : []
+        const limit = Math.min(Math.max(Number(input.limit) || 10, 1), 20)
+        const ids = wanted.length
+          ? wanted
+              .map((id) => cleanLine(id, 64))
+              .filter(Boolean)
+              .slice(0, limit)
+          : state.entries
+              .filter((entry) => entry.status === 'pending' && entry.protectionLevel !== 'protected')
+              .slice(0, limit)
+              .map((entry) => entry.id)
+        const snapshot = cloneState()
+        let rewritten = 0
+        const failed = []
+        for (const id of ids) {
+          const entry = findEntry(state, id)
+          if (!entry || entry.protectionLevel === 'protected') continue
+          const text = await rewriteMemoryText(entry.title, entry.content)
+          if (!text) {
+            failed.push(id)
+            continue
+          }
+          await persist((current) => {
+            const target = findEntry(current, id)
+            if (!target) return {}
+            target.content = text
+            touchEntry(target, '正文被精简重写')
+            return {}
+          })
+          rewritten += 1
+        }
+        pushUndo(snapshot)
+        return sendJson(res, 200, {
+          ok: true,
+          rewritten: rewritten,
+          failed: failed.length,
+          ...serializeState(state),
+          stats: stats(),
+          undo: undoInfo(),
+          storagePath: storageFile
+        })
+      }      const undoSnapshot = UNDOABLE_ACTIONS.has(action) ? cloneState() : null
       const result = await persist((current) => applyAction(current, input))
       if (undoSnapshot) {
         undoStack.push({ state: undoSnapshot, action: action, at: isoNow() })
@@ -6805,7 +7162,8 @@ export function apply(ctx) {
   // 候选堆着没人拍板时先停手，免得噪声越滚越大。
   const AUTO_OBSERVE_MIN_CHARS = 260
   const AUTO_OBSERVE_MAX_CHARS = 6000
-  const AUTO_OBSERVE_COOLDOWN_MS = 90 * 1000
+  // 装上模型之后每一轮都会问一次「该不该记」；冷却只防止同一条会话几秒内被反复处理。
+  const AUTO_OBSERVE_COOLDOWN_MS = 20 * 1000
   const AUTO_OBSERVE_PENDING_LIMIT = 40
   const AUTO_OBSERVE_MAX_SESSIONS = 8
   const observeSlots = new Map()
@@ -6842,8 +7200,40 @@ export function apply(ctx) {
     return slot
   }
 
+  // 自动观察只吃「像结论的正文」：助手回复里的章节标题、条目符号、表格、代码和
+  // 工作日志（提交 / 推送 / 快照 / 测试数字）都不是记忆素材。少了这道过滤，
+  // 待整理里就会出现「三、旧记忆怎么处理」这种标题当记忆的候选。
+  const OBSERVE_HEADING = /^(?:#{1,6}\s|[一二三四五六七八九十]+[、.]|第[一二三四五六七八九十]+[步部分节]|\|)/
+  const OBSERVE_MARKUP = /^(?:[-*+•]\s|>\s|```)/
+  const OBSERVE_BOLD_ONLY = /^\*\*[^*]{0,100}\*\*[:：]?$/
+  const OBSERVE_WORKLOG = /(这次带上去|已推送|推送完成|快照|备份|回滚|分支|仓库|克隆|提交|commit|git |npm |node --check|SUMMARY|测试数字|冒烟|用例|\.mjs\b|\.js\b|zw-|settings\.|console\.)/
+  const OBSERVE_REQUEST = /^(?:帮我|你帮我|麻烦|请|看看|改改|要不要|是不是|为什么|怎么|如何|能否|可以吗|继续|再来|就按|先这样|好吧|好的)/
+
+  function observationMaterialOf(role, text) {
+    const raw = String(text || '').replace(/\r\n/g, '\n')
+    if (!raw) return ''
+    const kept = []
+    for (const block of raw.split(/\n\s*\n/)) {
+      const line = block.replace(/\s+/g, ' ').trim()
+      if (line.length < 24) continue
+      if (OBSERVE_HEADING.test(line)) continue
+      if (OBSERVE_MARKUP.test(line)) continue
+      if (OBSERVE_BOLD_ONLY.test(line)) continue
+      if (line.indexOf('|') >= 0) continue
+      if (OBSERVE_WORKLOG.test(line)) continue
+      if (role === '用户') {
+        // 用户短促的指令和问句是指令，不是结论。
+        if (/[？?]$/.test(line)) continue
+        if (line.length < 40 && OBSERVE_REQUEST.test(line)) continue
+      }
+      if ((line.match(/[\u4e00-\u9fff]/g) || []).length < 8) continue
+      kept.push(line)
+    }
+    return kept.join('\n')
+  }
+
   function rememberTurnText(slot, role, text) {
-    const clean = cleanText(text, 2400)
+    const clean = cleanText(observationMaterialOf(role, text), 2400)
     if (!clean) return
     slot.lines.push(role + '：' + clean)
     slot.chars += clean.length
@@ -6853,10 +7243,158 @@ export function apply(ctx) {
     }
   }
 
+  // 每轮先判断一次：这轮值得记新的、并进老的、还是根本不记。
+  // 模型不可用或答不出 JSON 时返回 null，调用方回退到原来的本地启发式。
+  const TRIAGE_SYSTEM = [
+    '你在维护一个游戏策划的长期记忆库。给你「库里已有的记忆索引」和「刚结束的这一轮对话」，判断这一轮有没有值得长期保存的东西。',
+    '',
+    '只输出一个 JSON 对象，不要解释，不要代码块围栏。字段：',
+    '{"action":"skip"|"create"|"update","targetId":"要更新的记忆 id（action=update 时必填，取自索引）","title":"一句话标题","type":"decision|rule|assumption|question|proposal|reference|metric|retro|process|habit|convention|context|task","content":"压缩后的正文：先结论后依据，最多 4 句或 4 条要点，保留数字与条件，不超过 240 字","reason":"一句话说明判断理由"}',
+    '',
+    '判断标准：',
+    '- skip：寒暄、过程汇报、工具日志、只在这一轮成立的临时状态、索引里已经表达过的内容。',
+    '- update：这一轮在既有结论上补充、修正，或给出了更准确的口径；targetId 用索引里最接近那条的 id。',
+    '- create：出现了新的稳定结论（决策、规则、数值口径、流程约定、可复用假设），且索引里没有对应的。',
+    '',
+    '宁可不记，也不要记流水账。content 是给未来的自己看的结论，不是这段对话的摘抄：先结论后依据，保留具体数字、阈值、条件与例外，删掉过程叙述与「这一轮」「刚才」「上面」这类指代，不要复述原话，不超过 240 字。'
+  ].join('\n')
+
+  // 收录与重写共用这一套：把一段原文压成「先结论后依据」的短正文，而不是保存聊天原话。
+  const CONDENSE_SYSTEM = [
+    '你是游戏策划知识库的编辑。把用户给的记忆原文改写成一条能独立读懂的结论。',
+    '要求：',
+    '1. 先结论后依据：第一句说清定了什么，后面补条件、数字或例外。',
+    '2. 只保留会改变决策的信息：具体数字、阈值、范围、优先级、责任归属、例外情况。',
+    '3. 删掉过程叙述、寒暄、工具日志、时间指代（这一轮 / 刚才 / 上面）、第一人称和「我建议」这类口气。',
+    '4. 不要复述原文，也不要照抄句子；用短句或条目，最多 4 句或 4 条要点。',
+    '5. 不超过 240 字；没有信息量的句子直接删掉。',
+    '只输出改写后的正文，不要标题、不要解释、不要代码块。'
+  ].join('\n')
+
+  function cleanMemoryProse(raw) {
+    let text = String(raw || '').replace(/\r\n/g, '\n').trim()
+    if (!text) return ''
+    text = text.replace(/^```[a-zA-Z]*\n?/, '').replace(/\n?```\s*$/, '').trim()
+    text = text.replace(/^(?:正文|改写后?的?正文|记忆正文)\s*[:：]\s*/, '')
+    text = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+    if (text.length < 12) return ''
+    return text.length > 600 ? text.slice(0, 600).trim() : text
+  }
+
+  async function rewriteMemoryText(title, text) {
+    const raw = await askModel(
+      CONDENSE_SYSTEM,
+      '标题：' + cleanLine(title, LIMITS.title) + '\n原文：\n' + cleanText(text, 4000),
+      600
+    )
+    return cleanMemoryProse(raw)
+  }
+  function memoryIndexForTriage(current) {
+    const rows = (current.entries || [])
+      .filter((entry) => entry.status === 'active' || entry.status === 'pending' || entry.status === 'protected')
+      .slice(0, 60)
+    if (!rows.length) return '（空库）'
+    return rows.map((entry) => '- ' + entry.id + ' [' + entry.status + '] ' + entry.title).join('\n')
+  }
+
+  function parseTriageAnswer(raw) {
+    const match = /\{[\s\S]*\}/.exec(String(raw || ''))
+    if (!match) return null
+    let data = null
+    try {
+      data = JSON.parse(match[0])
+    } catch (error) {
+      return null
+    }
+    if (!data || typeof data !== 'object') return null
+    const action = String(data.action || '').trim().toLowerCase()
+    if (action !== 'skip' && action !== 'create' && action !== 'update') return null
+    return {
+      action: action,
+      targetId: cleanLine(data.targetId, 64),
+      title: cleanLine(data.title, LIMITS.title),
+      type: cleanLine(data.type, 32),
+      content: cleanMemoryProse(data.content),
+      reason: cleanText(data.reason, 240)
+    }
+  }
+
+  async function judgeTurn(text) {
+    if (!modelRoute.enabled || !modelRoute.provider || !modelRoute.model) return null
+    const material = cleanText(text, 3000)
+    if (!material) return null
+    const answer = await askModel(
+      TRIAGE_SYSTEM,
+      '【已有记忆索引】\n' + memoryIndexForTriage(state) + '\n\n【这一轮对话】\n' + material,
+      700
+    )
+    return parseTriageAnswer(answer)
+  }
+
+  function triageCreate(current, decision, conversationId) {
+    const text = decision.content
+    if (!text) return null
+    const seed = suggestEntry({ text: text, title: decision.title, projectId: '' }, current)
+    const type = ENTRY_TYPES.includes(decision.type) ? decision.type : seed.type
+    const now = isoNow()
+    const entry = normalizeEntry(
+      {
+        title: decision.title || seed.title,
+        content: text,
+        type: type,
+        domains: seed.domains,
+        tags: seed.tags,
+        status: 'pending',
+        scope: 'project',
+        projectId: seed.projectId,
+        source: { kind: 'ai', label: '自动观察' + (conversationId ? '：' + conversationId : '') },
+        confidence: 0.6,
+        importance: 0.5,
+        protectionLevel: 'normal',
+        evidence: [
+          {
+            content: decision.reason || text,
+            sourceConversation: conversationId,
+            evidenceType: 'inference',
+            confidence: 0.6
+          }
+        ]
+      },
+      new Set(current.projects.map((project) => project.id)),
+      now
+    )
+    entry.createdAt = now
+    entry.sourceConversation = conversationId
+    current.entries.unshift(entry)
+    const relations = autoRelate(current, entry, { limit: 3 }) || []
+    return { title: entry.title, relations: relations.length }
+  }
+
+  function triageUpdate(current, decision, conversationId) {
+    const entry = findEntry(current, decision.targetId)
+    if (!entry) return null
+    // 固有约定不自动改写正文：这轮内容只作为证据挂上去。
+    if (entry.protectionLevel === 'protected') {
+      addEvidence(entry, {
+        content: decision.content || decision.reason,
+        sourceConversation: conversationId,
+        confidence: 0.6
+      })
+      touchEntry(entry, '自动观察：补充了一条证据（固有约定正文没改）')
+      return { title: entry.title, changed: false }
+    }
+    if (decision.content && decision.content !== entry.content) entry.content = decision.content
+    addEvidence(entry, {
+      content: decision.content || decision.reason,
+      sourceConversation: conversationId,
+      confidence: 0.6
+    })
+    touchEntry(entry, '自动观察：按这一轮对话更新')
+    return { title: entry.title, changed: true }
+  }
   async function autoObserveTurn(slot) {
     if (!autoObserve || !slot || slot.running) return
     if (slot.chars < AUTO_OBSERVE_MIN_CHARS) return
-    // 冷却：连续几轮都在聊同一件事时，别把同一段结论反复塞进候选池。
     if (Date.now() - slot.lastAt < AUTO_OBSERVE_COOLDOWN_MS) return
     const text = slot.lines.join('\n')
     slot.lines = []
@@ -6866,27 +7404,39 @@ export function apply(ctx) {
       await ready
       const pending = state.entries.filter((entry) => entry.status === 'pending').length
       if (pending >= AUTO_OBSERVE_PENDING_LIMIT) return
-      const result = await persist((current) =>
-        observeMemories(current, {
-          text: text,
-          conversationId: 'dsh:' + slot.key,
-          autoCreate: true,
-          confidence: 0.6
-        })
-      )
-      slot.lastAt = Date.now()
-      const created = result && result.created ? result.created.length : 0
-      const updated = result && result.updated ? result.updated.length : 0
-      if (created || updated) {
-        console.log('[design-memory] 自动观察：新建 ' + created + ' 条候选，更新 ' + updated + ' 条记忆')
+      const conversationId = 'dsh:' + slot.key
+      // 第一步先问：这一轮该不该记、记新的还是并进老的。答不出来就干脆不写，绝不把聊天原话塞进库里。
+      const decision = await judgeTurn(text)
+      if (decision && decision.action === 'skip') {
+        slot.lastAt = Date.now()
+        console.log('[design-memory] 自动观察：这一轮不记 — ' + (decision.reason || '没有稳定结论'))
+        return
       }
+      if (decision && decision.action === 'update') {
+        const outcome = await persist((current) => triageUpdate(current, decision, conversationId))
+        slot.lastAt = Date.now()
+        if (outcome) {
+          console.log('[design-memory] 自动观察：更新「' + outcome.title + '」' + (outcome.changed ? '' : '（只补了证据）'))
+        }
+        return
+      }
+      if (decision && decision.action === 'create') {
+        const outcome = await persist((current) => triageCreate(current, decision, conversationId))
+        slot.lastAt = Date.now()
+        if (outcome) {
+          console.log('[design-memory] 自动观察：新建候选「' + outcome.title + '」，连了 ' + outcome.relations + ' 条关系')
+        }
+        return
+      }
+      // 没有可用模型、或模型没给出合法判断：宁可不写，也不把聊天原话塞进库里。
+      slot.lastAt = Date.now()
+      console.log('[design-memory] 自动观察：这一轮跳过（没有可用的整理模型）')
     } catch (error) {
       console.warn('[design-memory] 自动观察失败：', error && error.message)
     } finally {
       slot.running = false
     }
   }
-
   // 宿主契约万一没有 session 事件（老版本或测试替身），少一条兜底也不该连累其它能力。
   try {
     if (typeof ctx.on === 'function') {

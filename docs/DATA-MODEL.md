@@ -63,7 +63,7 @@
 ```
 
 - **type**：8 类 —— `decision` 设计决策 / `rule` 设计规则 / `assumption` 设计假设 / `question` 设计问题 / `proposal` 设计方案 / `reference` 参考案例 / `metric` 数值数据 / `retro` 复盘结论 / `process` 流程约定 / `habit` 习惯 / `convention` 固有约定 / `context` 背景 / `task` 任务。旧版本里的分类会自动映射到这些类型，原分类保留在 `legacy` 字段里。
-- **status**：`draft` 草稿 / `pending` 待确认 / `review` 待复核 / `active` 已生效 / `deprecated` 已废弃 / `archived` 已归档。归档的不参与日常检索与整理。
+- **status**：`draft` 草稿 / `pending` 候选 / `review` 待复核 / `active` 已生效 / `deprecated` 已废弃 / `archived` 已归档。归档的不参与日常检索与整理。
 - **protectionLevel**：`normal` / `confirmed`（已确认）/ `protected`（固有约定，默认锁定）。**protected 的记忆被静默改写时接口返回 409**，必须显式 `force: true` 才改，并且会多留一个版本。
 - **versions**：每次正文/标题/状态变动的快照（谁改的、为什么、什么时候）。旧数据迁移时会自动补上第 1 版与一条"迁移自旧版本数据"证据。
 - **evidence**：来源与证据。可以是文件路径、对话、用户口述，或一次确认行为。

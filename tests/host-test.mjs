@@ -233,6 +233,8 @@ async function boot(dshHome) {
   }
   // 会话事件是宿主推给插件的：测试里手动 emit，验证自动观察被触发/被关掉。
   const listeners = []
+  // 模型替身：测试按顺序塞回答，askModel 每次取一条。
+  const llmAnswers = []
   const emitSession = (name, session, event) => {
     for (const item of listeners) {
       if (item.name === name) item.run(session, event)
@@ -269,6 +271,19 @@ async function boot(dshHome) {
             },
             admit() {
               return access.admission
+            }
+          }
+        })
+        return
+      }
+      if (services.includes('llm')) {
+        callback({
+          llm: {
+            stream() {
+              const answer = llmAnswers.length ? llmAnswers.shift() : ''
+              return (async function* emit() {
+                if (answer) yield { text: answer }
+              })()
             }
           }
         })
@@ -315,6 +330,7 @@ async function boot(dshHome) {
     mockCtx,
     access,
     listeners,
+    llmAnswers,
     emitSession,
     toolDefs,
     promptSections,
@@ -488,7 +504,7 @@ async function runFreshSuite() {
     await delay(5)
     const body = await postOk({ action: 'entry-status', id: idA, status: 'pending', note: '等确认' }, 'entry-status')
     eq(body.entry.status, 'pending', 'status')
-    eq(body.entry.history[0].note.includes('待确认'), true, 'history note mentions new status: ' + show(body.entry.history[0].note))
+    eq(body.entry.history[0].note.includes('候选'), true, 'history note mentions new status: ' + show(body.entry.history[0].note))
   })
 
   await test('entry-flag sets favorite and pinned', async () => {
@@ -1602,6 +1618,14 @@ async function runEvolutionSuite() {
     ok(Array.isArray(body.report.pendingProposals), 'report.pendingProposals')
     ok(Array.isArray(body.report.orphans), 'report.orphans')
     ok(Number.isFinite(body.report.protectedCount), 'report.protectedCount')
+    // 两个页面分工之后：待整理要拿到候选原文，整理中心要拿到「还有多少条没显示」的总数。
+    ok(Array.isArray(body.report.pendingEntries), 'report.pendingEntries')
+    ok(Number.isFinite(body.report.pendingMemories), 'report.pendingMemories')
+    ok(Number.isFinite(body.report.candidateNodeCount), 'report.candidateNodeCount')
+    ok(Number.isFinite(body.report.duplicateCount), 'report.duplicateCount')
+    ok(Number.isFinite(body.report.orphanCount), 'report.orphanCount')
+    ok(Array.isArray(body.report.reviewEntries), 'report.reviewEntries')
+    ok(Number.isFinite(body.report.duplicateNodeCount), 'report.duplicateNodeCount')
     const after = await getBody()
     eq(after.entries.length, before.entries.length, 'tidy must not change the memory count')
   })
@@ -1670,7 +1694,7 @@ async function runAdmissionSuite() {
 
 async function runAutoObserveSuite() {
   const home = await makeHome('auto-observe')
-  const { api, emitSession } = await boot(home)
+  const { api, emitSession, llmAnswers } = await boot(home)
 
   const stateOf = async () => {
     const res = await api.get()
@@ -1712,7 +1736,24 @@ async function runAutoObserveSuite() {
     '结论：普通关卡按 90 秒击杀配血量；精英怪最多两次转场；Boss 第三次换弹后进入狂暴，伤害系数 1.35、攻击间隔 3.6 秒；' +
     '掉落表改成「关卡档位 + 稀有度」两层权重；小怪血量走档位继承，只有精英以上可以覆写。'
 
-  await test('a finished turn becomes pending candidates without asking', async () => {
+  await test('without a usable model auto memory writes nothing', async () => {
+    const before = (await stateOf()).entries.length
+    sayUser('sess_nomodel', USER_TEXT)
+    sayAssistant('sess_nomodel', AI_TEXT)
+    endTurn('sess_nomodel', 1)
+    await delay(600)
+    eq((await stateOf()).entries.length, before, 'a turn with no model configured must not become a memory')
+  })
+
+  await test('auto memory keeps the model conclusion, not the chat log', async () => {
+    const on = await api.post({ action: 'settings.model', enabled: true, provider: 'demo', model: 'demo-1' })
+    eq(on.status, 200, 'enable model status')
+    eq(on.json.model.enabled, true, 'the model route should be on')
+    const conclusion =
+      '普通关按 90 秒击杀配血量；精英怪最多两次转场；Boss 第三次换弹后狂暴，伤害系数 1.35、攻击间隔 3.6 秒。掉落表按「关卡档位 + 稀有度」两层权重筛。'
+    llmAnswers.push(
+      JSON.stringify({ action: 'create', title: '战斗节奏与掉落表口径', type: 'rule', content: conclusion })
+    )
     const before = (await stateOf()).entries.length
     sayUser('sess_auto', USER_TEXT)
     sayAssistant('sess_auto', AI_TEXT)
@@ -1728,10 +1769,17 @@ async function runAutoObserveSuite() {
       created.every((entry) => entry.protectionLevel !== 'protected'),
       'auto observation must never mint a standing agreement'
     )
-    eq(created[0].sourceConversation, 'dsh:sess_auto', 'the candidate remembers which session it came from')
+    const entry = created.find((item) => item.sourceConversation === 'dsh:sess_auto') || created[0]
+    eq(entry.sourceConversation, 'dsh:sess_auto', 'the candidate remembers which session it came from')
+    eq(entry.content, conclusion, 'the body is the model conclusion, word for word')
+    ok(
+      entry.content.indexOf('这轮把战斗节奏定了') < 0,
+      'the raw chat log must not be copied into the memory body'
+    )
   })
 
   await test('injected context is not mistaken for the user', async () => {
+    llmAnswers.push(JSON.stringify({ action: 'skip', reason: '宿主注入的上下文' }))
     const before = autoOf(await stateOf()).length
     sayUser('sess_inject', USER_TEXT + ' 这段是宿主注入的上下文，不是用户说的话。', {
       kind: 'system-prompt'
@@ -1739,6 +1787,33 @@ async function runAutoObserveSuite() {
     endTurn('sess_inject', 1)
     await delay(400)
     eq(autoOf(await stateOf()).length, before, 'injected context alone must not create candidates')
+  })
+
+  await test('work log chatter never becomes a memory', async () => {
+    llmAnswers.push(JSON.stringify({ action: 'skip', reason: '只是过程汇报' }))
+    const before = autoOf(await stateOf()).length
+    sayUser(
+      'sess_noise',
+      USER_TEXT +
+        ' 另外副本首通奖励按周计算，每周重置一次，重复通关只给材料不给抽卡券；活动商店每周轮换两件，' +
+        '保证新玩家四个月内能换满核心材料。关卡难度曲线按章节分段，第三章起每关增加 8% 数值，' +
+        '以后调难度只动章节系数，不再逐个关卡改。'
+    )
+    sayAssistant(
+      'sess_noise',
+      '## 二、改了什么\n\n' +
+        '1. 把 TidyView 拆成 InboxView 与 TidyView。\n\n' +
+        '2. 提交 89d2d43 已推送，测试数字 297 / 111 全绿，快照已备份。\n\n' +
+        '**结论**：推送完成，分支 main。'
+    )
+    endTurn('sess_noise', 1)
+    await delay(700)
+    const snapshot = await stateOf()
+    const polluted = snapshot.entries.filter((entry) =>
+      /(改了什么|已推送|推送完成|SUMMARY|快照|提交 89d2d43)/.test(entry.title + ' ' + entry.content)
+    )
+    eq(polluted.length, 0, 'headings, numbered steps and work logs must be filtered out')
+    eq(autoOf(snapshot).length, before, 'a work log turn leaves no candidate behind')
   })
 
   await test('auto memory can be switched off and back on', async () => {
@@ -1768,6 +1843,323 @@ async function runAutoObserveSuite() {
 // main
 // ---------------------------------------------------------------------------
 
+async function runTriageSuite() {
+  const home = await makeHome('triage')
+  const { api, emitSession, llmAnswers } = await boot(home)
+
+  const stateOf = async () => {
+    const res = await api.get()
+    eq(res.status, 200, 'GET status')
+    return res.json
+  }
+  const waitFor = async (predicate, label) => {
+    const deadline = Date.now() + 4000
+    while (Date.now() < deadline) {
+      const snapshot = await stateOf()
+      if (predicate(snapshot)) return snapshot
+      await delay(25)
+    }
+    throw new Error('timed out waiting for ' + label)
+  }
+  const say = (sessionId, text) => {
+    emitSession('session/event', { id: sessionId }, {
+      type: 'user/message',
+      data: { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] }
+    })
+    emitSession('session/event', { id: sessionId }, {
+      type: 'assistant/message',
+      data: { message: { role: 'assistant', content: [{ type: 'text', text }] } }
+    })
+    emitSession('session/event', { id: sessionId }, { type: 'turn/end', data: { turn: 1 } })
+  }
+
+  const TRIAGE_TEXT =
+    '这轮把 Boss 的转场节奏定下来了：第三阶段进场先给 1.2 秒的镜头推近，期间 Boss 不锁定玩家，' +
+    '推近结束时统一结算一次范围伤害，伤害按玩家护甲的 40% 穿透，免得现在这样玩家在镜头里被打死。' +
+    '另外确认精英怪的护盾只吸收子弹伤害，不吸收爆炸伤害，这样手雷流还有位置。' +
+    '顺带记一下：普通关的怪物血量继续走档位继承，不从单怪表里读。'
+
+  await test('auto memory asks the model how to handle each turn', async () => {
+    const res = await api.post({ action: 'settings.model', enabled: true, provider: 'demo', model: 'demo-1' })
+    eq(res.status, 200, 'enable model status')
+    eq(res.json.model.enabled, true, 'the model route should be on')
+  })
+
+  await test('a turn the model calls chatter writes nothing', async () => {
+    const before = (await stateOf()).entries.length
+    llmAnswers.push(JSON.stringify({ action: 'skip', reason: '只是过程汇报' }))
+    say('sess_triage_skip', TRIAGE_TEXT)
+    await delay(600)
+    eq((await stateOf()).entries.length, before, 'skip must leave the store untouched')
+  })
+
+  await test('a turn the model calls new becomes one candidate', async () => {
+    const before = (await stateOf()).entries.length
+    llmAnswers.push(
+      JSON.stringify({
+        action: 'create',
+        title: 'Boss 三阶段转场要留 1.2 秒',
+        type: 'rule',
+        content: '第三阶段进场先给 1.2 秒镜头推近，期间不锁定玩家，结束时结算一次 40% 护甲穿透的范围伤害。',
+        reason: '这是一条新的稳定规则'
+      })
+    )
+    say('sess_triage_create', TRIAGE_TEXT)
+    const snapshot = await waitFor((state) => state.entries.length > before, 'the triage candidate to land')
+    const created = snapshot.entries.find((entry) => entry.title === 'Boss 三阶段转场要留 1.2 秒')
+    ok(Boolean(created), 'the model title should be kept as-is')
+    eq(created.status, 'pending', 'the new memory stays a candidate')
+    eq(created.type, 'rule', 'the model type should win over the local guess')
+  })
+
+  await test('a turn the model calls an update rewrites the older memory', async () => {
+    const snapshot = await stateOf()
+    const target = snapshot.entries.find((entry) => entry.title === 'Boss 三阶段转场要留 1.2 秒')
+    const before = target.content
+    llmAnswers.push(
+      JSON.stringify({
+        action: 'update',
+        targetId: target.id,
+        content: '第三阶段进场先给 1.2 秒镜头推近，期间不锁定玩家，结束时结算一次 40% 护甲穿透的范围伤害；二阶段不变。',
+        reason: '补充了二阶段的边界'
+      })
+    )
+    say('sess_triage_update', TRIAGE_TEXT)
+    const after = await waitFor(
+      (state) => {
+        const entry = state.entries.find((item) => item.id === target.id)
+        return Boolean(entry) && entry.content !== before
+      },
+      'the triage update to land'
+    )
+    const updated = after.entries.find((entry) => entry.id === target.id)
+    includes(updated.content, '二阶段不变', 'the model content should replace the body')
+    ok(updated.protectionLevel !== 'protected', 'an automatic update never protects a memory')
+  })
+
+  await rm(home, { recursive: true, force: true }).catch(() => {})
+}
+async function runCondenseSuite() {
+  const home = await makeHome('condense')
+  const { api, llmAnswers } = await boot(home)
+  const RAW =
+    '这轮把普通关的节奏定了，玩家平均 90 秒打完一关，所以怪物血量就按这个来配；精英怪最多给两次转场，' +
+    '不然玩家会觉得很拖；Boss 在第三次换弹之后进入狂暴，狂暴期间伤害系数 1.35，攻击间隔从 3.2 秒延长到 3.6 秒。'
+  const CONDENSED =
+    '普通关按 90 秒击杀配血量；精英怪最多两次转场；Boss 第三次换弹后狂暴，伤害系数 1.35、攻击间隔 3.6 秒。'
+  const SECOND = '普通关按 90 秒击杀配血量；精英怪只给两次转场。'
+
+  const stateOf = async () => {
+    const res = await api.get()
+    eq(res.status, 200, 'GET status')
+    return res.json
+  }
+
+  await test('observation notes are rewritten before they are stored', async () => {
+    const on = await api.post({ action: 'settings.model', enabled: true, provider: 'demo', model: 'demo-1' })
+    eq(on.status, 200, 'enable model status')
+    llmAnswers.push(CONDENSED)
+    const res = await api.post({ action: 'memory-observe', text: RAW, conversationId: 'dsh:manual' })
+    eq(res.status, 200, 'observe status')
+    ok(res.json.rewritten >= 1, 'the observation is rewritten on the way in')
+    const snapshot = await stateOf()
+    const entry = (snapshot.entries || []).find((item) => item.content === CONDENSED)
+    ok(Boolean(entry), 'the stored body is the condensed text')
+    if (entry) {
+      ok(entry.content.indexOf('这轮把普通关的节奏定了') < 0, 'the raw sentence is not stored verbatim')
+    }
+  })
+
+  await test('an older memory can be rewritten on demand', async () => {
+    const snapshot = await stateOf()
+    const target = (snapshot.entries || []).find((item) => item.content === CONDENSED)
+    ok(Boolean(target), 'the rewritten candidate exists')
+    if (!target) return
+    llmAnswers.push('正文：' + SECOND)
+    const res = await api.post({ action: 'entry-condense', id: target.id })
+    eq(res.status, 200, 'condense status')
+    eq(res.json.entry.content, SECOND, 'the body is replaced with the rewritten text')
+    const after = await stateOf()
+    const refreshed = (after.entries || []).find((item) => item.id === target.id)
+    eq(refreshed.content, SECOND, 'the new body is persisted')
+    ok(String((refreshed.history[0] && refreshed.history[0].note) || '').includes('正文被精简重写'), 'the history says why the body changed')
+  })
+
+  await test('standing agreements are never rewritten', async () => {
+    const snapshot = await stateOf()
+    const target = (snapshot.entries || []).find((item) => item.content === SECOND)
+    ok(Boolean(target), 'the target memory exists')
+    if (!target) return
+    await api.post({ action: 'entry-protect', id: target.id, level: 'protected' })
+    const res = await api.post({ action: 'entry-condense', id: target.id })
+    eq(res.status, 400, 'protected entries reject rewriting')
+    eq(res.json.error.code, 'protected-entry', 'the refusal says why')
+  })
+
+  await test('without a model rewriting is refused', async () => {
+    await api.post({
+      action: 'entry-save',
+      title: '没模型时也不能重写',
+      content: '这条记忆只是用来验证没有模型时重写会被拒绝。',
+      type: 'rule',
+      status: 'pending'
+    })
+    await api.post({ action: 'settings.model', enabled: false, provider: '', model: '' })
+    const snapshot = await stateOf()
+    const target = (snapshot.entries || []).find((item) => item.title === '没模型时也不能重写')
+    ok(Boolean(target), 'a writable memory exists')
+    if (!target) return
+    const res = await api.post({ action: 'entry-condense', id: target.id })
+    eq(res.status, 400, 'no model means no rewriting')
+    eq(res.json.error.code, 'no-model', 'the refusal points at the setting')
+  })
+
+  await test('the inbox can rewrite pending candidates in one go', async () => {
+    const on = await api.post({ action: 'settings.model', enabled: true, provider: 'demo', model: 'demo-1' })
+    eq(on.status, 200, 're-enable model status')
+    await api.post({
+      action: 'entry-save',
+      title: '待重写候选一',
+      content: '这轮还顺手定了一件事，副本首通奖励按周计算，每周重置一次，重复通关只给材料不给抽卡券。',
+      type: 'rule',
+      status: 'pending'
+    })
+    await api.post({
+      action: 'entry-save',
+      title: '待重写候选二',
+      content: '活动商店每周轮换两件，保证新玩家四个月内能换满核心材料，重复材料按一比二折算。',
+      type: 'rule',
+      status: 'pending'
+    })
+    llmAnswers.push('活动商店每周轮换两件，新玩家四个月换满核心材料。')
+    llmAnswers.push('副本首通奖励按周重置，重复通关只给材料。')
+    const res = await api.post({ action: 'entry-condense-all', limit: 2 })
+    eq(res.status, 200, 'condense-all status')
+    eq(res.json.rewritten, 2, 'two pending candidates were rewritten')
+    const snapshot = await stateOf()
+    ok(
+      (snapshot.entries || []).some((item) => item.content === '副本首通奖励按周重置，重复通关只给材料。'),
+      'the batch rewrote the first pending candidate'
+    )
+    ok(
+      (snapshot.entries || []).some((item) => item.content === '活动商店每周轮换两件，新玩家四个月换满核心材料。'),
+      'the batch rewrote the second pending candidate'
+    )
+  })
+}
+async function runAutoCollectionsSuite() {
+  const home = await makeHome('auto-collections')
+  const { api } = await boot(home)
+  let anchorId = ''
+
+  const stateOf = async () => {
+    const res = await api.get()
+    eq(res.status, 200, 'GET status')
+    return res.json
+  }
+
+  await test('grouping by theme previews before it writes', async () => {
+    const first = await api.post({
+      action: 'entry-save',
+      title: '普通关 90 秒击杀',
+      content: '普通关按 90 秒击杀配血量，精英怪最多两次转场。',
+      type: 'rule',
+      status: 'active'
+    })
+    eq(first.status, 200, 'first entry status')
+    const second = await api.post({
+      action: 'entry-save',
+      title: 'Boss 狂暴系数',
+      content: 'Boss 第三次换弹后狂暴，伤害系数 1.35。',
+      type: 'rule',
+      status: 'active'
+    })
+    eq(second.status, 200, 'second entry status')
+    const node = await api.post({
+      action: 'node-save',
+      title: '战斗节奏',
+      nodeType: 'system',
+      memoryIds: [first.json.entry.id, second.json.entry.id]
+    })
+    eq(node.status, 200, 'node status')
+    anchorId = node.json.node.id
+
+    const before = await stateOf()
+    const preview = await api.post({ action: 'frame-auto', dryRun: true })
+    eq(preview.status, 200, 'preview status')
+    ok(Array.isArray(preview.json.groups) && preview.json.groups.length >= 1, 'a theme is offered')
+    const group = (preview.json.groups || []).find((item) => item.nodeId === anchorId)
+    ok(Boolean(group), 'the knowledge object becomes one group')
+    if (group) {
+      eq(group.count, 2, 'both memories are counted')
+      eq(group.anchorTitle, '战斗节奏', 'the group is named after its anchor')
+    }
+    eq((preview.json.created || []).length, 0, 'a preview creates nothing')
+    const after = await stateOf()
+    eq(after.frames.length, before.frames.length, 'no collection was created by the preview')
+  })
+
+  await test('confirming builds one anchored collection with a box', async () => {
+    const before = await stateOf()
+    const res = await api.post({ action: 'frame-auto', dryRun: false })
+    eq(res.status, 200, 'create status')
+    ok((res.json.created || []).length >= 1, 'a collection is created')
+    const after = await stateOf()
+    eq(after.frames.length, before.frames.length + 1, 'exactly one more collection')
+    const frame = (after.frames || []).find((item) => item.nodeId === anchorId)
+    ok(Boolean(frame), 'the collection is anchored to the object')
+    if (frame) {
+      eq(frame.memberIds.length, 2, 'both memories are members')
+      ok(frame.rect && frame.rect.w > 0 && frame.rect.h > 0, 'the collection has a box on the canvas')
+      const positions = (after.layout && after.layout.positions) || {}
+      ok(frame.memberIds.every((id) => positions[id]), 'every member got a position')
+    }
+  })
+
+  await test('running it again adds nothing', async () => {
+    const res = await api.post({ action: 'frame-auto', dryRun: false })
+    eq(res.status, 200, 'second run status')
+    eq((res.json.created || []).length, 0, 'already grouped memories are left alone')
+  })
+
+  await test('an existing collection is preferred over domain grouping', async () => {
+    const third = await api.post({
+      action: 'entry-save',
+      title: '技能冷却 8 秒',
+      content: '主动技能冷却固定 8 秒，受击不缩减。',
+      type: 'rule',
+      status: 'active',
+      domains: ['combat']
+    })
+    eq(third.status, 200, 'third entry status')
+    const fourth = await api.post({
+      action: 'entry-save',
+      title: '读条末段可打断',
+      content: 'Boss 读条最后 0.6 秒可被打断。',
+      type: 'rule',
+      status: 'active',
+      domains: ['combat']
+    })
+    eq(fourth.status, 200, 'fourth entry status')
+    const coll = await api.post({
+      action: 'collection-save',
+      name: '战斗细节',
+      memberIds: [third.json.entry.id, fourth.json.entry.id]
+    })
+    eq(coll.status, 200, 'collection create status')
+
+    const preview = await api.post({ action: 'frame-auto', dryRun: true })
+    eq(preview.status, 200, 'preview status 2')
+    const group = (preview.json.groups || []).find((item) =>
+      String(item.key || '').startsWith('collection:')
+    )
+    ok(Boolean(group), 'the collection becomes one group')
+    if (group) {
+      eq(group.name, '战斗细节', 'the group keeps the collection name')
+      eq(group.count, 2, 'both collection members are counted')
+    }
+  })
+}
 async function main() {
   ok(existsSync(PLUGIN_PATH), 'plugin not found at ' + PLUGIN_PATH)
   await runFreshSuite()
@@ -1777,6 +2169,9 @@ async function main() {
   await runKnowledgeSuite()
   await runAdmissionSuite()
   await runAutoObserveSuite()
+  await runTriageSuite()
+  await runCondenseSuite()
+  await runAutoCollectionsSuite()
 
   const total = passed + failed
   console.log('')

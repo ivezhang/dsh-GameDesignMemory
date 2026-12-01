@@ -13,14 +13,18 @@
 import { Readable } from 'node:stream'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_PATH = path.resolve(HERE, '..', 'index.js')
 const ROUTE = '/design-memory/api'
-const LIVE_STORE = path.join('C:\\Users\\Administrator\\.dsh\\design-memory', 'memories.json')
+const LIVE_STORE = path.join(
+  process.env.DSH_HOME || path.join(homedir(), '.dsh'),
+  'design-memory',
+  'memories.json'
+)
 const FALLBACK_STORE = path.join(HERE, 'fixture-v1.json')
 
 const results = []

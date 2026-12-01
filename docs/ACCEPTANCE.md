@@ -1,7 +1,7 @@
 # 数据层验收结果
 
 - 生成时间：2026-11-26T15:41:19.193Z
-- 数据来源：C:\Users\Administrator\.dsh\design-memory\memories.json（复制到临时目录后运行，线上库未被修改）
+- 数据来源：%USERPROFILE%\.dsh\design-memory\memories.json（复制到临时目录后运行，线上库未被修改）
 - 数据版本：迁移前 6 → 迁移后 6
 - 结果：**7 / 7 通过**
 

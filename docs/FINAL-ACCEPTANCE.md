@@ -8,7 +8,7 @@
 | 项 | 值 |
 |---|---|
 | 插件版本 | **2.6.9** |
-| 部署位置 | `D:\unity code\N2-main\project-n2\.dsh-plugins\design-memory` |
+| 部署位置 | `…\.dsh-plugins\design-memory` |
 | 数据版本 | 6（v5 及更早自动迁移，`docs/MIGRATION-REPORT.md`） |
 | 构建产物 | `index.js` 6548 行 / 283,232 B；`client.js` 14760 行 / 583,292 B |
 | 三处产物一致性 | 构建目录 / 插件目录 / gh 克隆的 `index.js` `client.js` `package.json` SHA256 前 12 位完全相同 |

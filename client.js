@@ -147,7 +147,7 @@ window.__ModuleLoader__.load({
       'project.newTitle': '新建项目',
       'project.editTitle': '编辑项目',
       'project.name': '项目名称',
-      'project.namePlaceholder': '例如：N2 · 猎星者',
+      'project.namePlaceholder': '例如：战斗系统改造',
       'project.description': '项目说明',
       'project.descriptionPlaceholder': '这个项目的背景、约束或目标（可留空）',
       'project.needName': '项目名称不能为空',
@@ -180,6 +180,14 @@ window.__ModuleLoader__.load({
       'settings.switched': '已切换存储位置',
       'settings.imported': '已导入',
       'settings.exported': '已导出',
+      'settings.pageIntro': '存储位置、整理用的模型、导入导出都在这里。所有数据都留在你自己的机器上。',
+      'settings.autoTitle': '自动记忆',
+      'settings.autoHint': '每个回合聊完，知微会把这一轮的结论整理成「待确认」候选：你确认之后才进正式库，既有的固有约定不会被自动改写。',
+      'settings.autoOn': '开启',
+      'settings.autoOff': '关闭',
+      'settings.autoSaved': '自动记忆设置已保存',
+      'settings.modelDisable': '停用这个模型',
+      'settings.replaceWarning': '覆盖会用文件内容替换当前库，建议先导出一份备份。',
       'graph.saveLayout': '保存布局',
       'graph.layoutSaved': '已保存当前布局',
       'graph.frameName': '记忆框',
@@ -434,7 +442,7 @@ window.__ModuleLoader__.load({
       'editor.collectionsHint': '一条记忆可以同时属于多个集合。',
       'editor.noCollections': '还没有集合',
       'editor.sourceLabel': '来源说明',
-      'editor.sourceLabelPlaceholder': '例：N2 周会 / 竞品拆解 / 数值表',
+      'editor.sourceLabelPlaceholder': '例：周会 / 竞品拆解 / 数值表',
       'editor.favorite': '收藏这条记忆',
       'editor.pin': '置顶显示',
 
@@ -574,6 +582,27 @@ window.__ModuleLoader__.load({
       'kn.tab.work': '工作视图',
       'kn.tab.preference': '偏好视图',
       'kn.tab.global': '全局视图',
+      'kn.lens.structure': '结构',
+      'kn.lens.coverage': '覆盖',
+      'kn.lens.impact': '影响',
+      'kn.lens.graph': '图谱',
+      'kn.outline.hint': '按上级对象缩进，点一行看详情',
+      'kn.outline.empty': '还没有知识对象，先建一个再读结构',
+      'kn.children': '子对象',
+      'kn.members': '成员',
+      'kn.unanchored': '未归属集合',
+      'kn.frameAnchorHint': '挂在对象下面，结构大纲里才认得出这个集合',
+      'kn.memberGone': '（已删除）',
+      'kn.cov.hint': '覆盖读的是「库够不够用」，不是画布摆得整不整齐',
+      'kn.cov.noMemory': '没挂记忆的对象',
+      'kn.cov.noSupport': '缺决策或规则支撑',
+      'kn.cov.orphan': '没归到对象的记忆',
+      'kn.cov.clean': '这一栏没有缺口',
+      'kn.imp.hint': '上游是「谁决定它」，下游是「它影响谁」',
+      'kn.imp.up': '上游',
+      'kn.imp.down': '下游',
+      'kn.imp.pick': '看谁',
+      'kn.imp.empty': '还没有关系连到它',
       'common.saving': '保存中',
       'kn.title': '名称',
       'kn.titlePlaceholder': '例如：哥布林',
@@ -819,7 +848,7 @@ window.__ModuleLoader__.load({
       'project.newTitle': 'New project',
       'project.editTitle': 'Edit project',
       'project.name': 'Project name',
-      'project.namePlaceholder': 'e.g. N2 · Starhunter',
+      'project.namePlaceholder': 'e.g. Combat rework',
       'project.description': 'Description',
       'project.descriptionPlaceholder': 'Background, constraints or goals (optional)',
       'project.needName': 'Project name is required',
@@ -852,6 +881,14 @@ window.__ModuleLoader__.load({
       'settings.switched': 'Storage switched',
       'settings.imported': 'Imported',
       'settings.exported': 'Exported',
+      'settings.pageIntro': 'Storage, the model used for organizing, and import/export live here. Everything stays on your machine.',
+      'settings.autoTitle': 'Auto memory',
+      'settings.autoHint': 'After each turn, Zhiwei turns that turn into “pending” candidates. Nothing enters the store until you confirm it, and existing standing agreements are never rewritten automatically.',
+      'settings.autoOn': 'On',
+      'settings.autoOff': 'Off',
+      'settings.autoSaved': 'Auto memory updated',
+      'settings.modelDisable': 'Stop using this model',
+      'settings.replaceWarning': 'Replace overwrites the current store with the file — export a backup first.',
       'graph.saveLayout': 'Save layout',
       'graph.layoutSaved': 'Layout saved',
       'graph.frameName': 'Frame',
@@ -1106,7 +1143,7 @@ window.__ModuleLoader__.load({
       'editor.collectionsHint': 'A memory can belong to several collections.',
       'editor.noCollections': 'No collections yet',
       'editor.sourceLabel': 'Source note',
-      'editor.sourceLabelPlaceholder': 'e.g. N2 weekly sync / competitor teardown / numbers sheet',
+      'editor.sourceLabelPlaceholder': 'e.g. weekly sync / competitor teardown / numbers sheet',
       'editor.favorite': 'Star this memory',
       'editor.pin': 'Pin to top',
 
@@ -1246,6 +1283,27 @@ window.__ModuleLoader__.load({
       'kn.tab.work': 'Work',
       'kn.tab.preference': 'Preference',
       'kn.tab.global': 'Global',
+      'kn.lens.structure': 'Structure',
+      'kn.lens.coverage': 'Coverage',
+      'kn.lens.impact': 'Impact',
+      'kn.lens.graph': 'Graph',
+      'kn.outline.hint': 'Indented by parent object; click a row for details',
+      'kn.outline.empty': 'No knowledge objects yet — create one to read the structure',
+      'kn.children': 'children',
+      'kn.members': 'members',
+      'kn.unanchored': 'Unanchored collections',
+      'kn.frameAnchorHint': 'anchor it to an object so the outline reads it as that object’s collection',
+      'kn.memberGone': '(removed)',
+      'kn.cov.hint': 'Coverage reads whether the library is usable, not whether the canvas looks neat',
+      'kn.cov.noMemory': 'Objects with no memories',
+      'kn.cov.noSupport': 'No decision or rule backing',
+      'kn.cov.orphan': 'Memories not attached to any object',
+      'kn.cov.clean': 'No gaps in this column',
+      'kn.imp.hint': 'Upstream decides it; downstream is what it affects',
+      'kn.imp.up': 'Upstream',
+      'kn.imp.down': 'Downstream',
+      'kn.imp.pick': 'Focus',
+      'kn.imp.empty': 'No relations yet',
       'common.saving': 'Saving',
       'kn.title': 'Name',
       'kn.titlePlaceholder': 'e.g. Goblin',
@@ -1818,7 +1876,13 @@ window.__ModuleLoader__.load({
 
     /* 列表 */
     .zw-listWrap { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 40px; }
-    .zw-list { display: flex; flex-direction: column; gap: 6px; }
+    /* 列表/整理/检索这三处是 .zw-bodyArea 的直接子节点：
+       容器自己得是滚动区，否则滚轮事件没有落点，只能靠外层 overflow:hidden 卡住。 */
+    .zw-list {
+      flex: 1; min-height: 0; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 12px 14px 40px;
+    }
     .zw-row {
       position: relative; display: flex; gap: 10px; padding: 11px 12px 11px 10px;
       border: 1px solid var(--zw-border); border-radius: 12px; background: var(--zw-surface);
@@ -2276,7 +2340,8 @@ window.__ModuleLoader__.load({
     .zw-fieldInline > .zw-fieldLabel { margin: 0; white-space: nowrap; }
 
     .zw-cardGrid {
-      display: grid; gap: 12px; padding: 14px 18px 26px;
+      flex: 1; min-height: 0; overflow-y: auto;
+      display: grid; align-content: start; gap: 12px; padding: 14px 18px 26px;
       grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
     }
     .zw-card {
@@ -2752,6 +2817,9 @@ window.__ModuleLoader__.load({
     }
     /* 整理中心 / 调用记录 */
     .zw-tidy {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -2869,7 +2937,10 @@ window.__ModuleLoader__.load({
     .zw-versionTitle { font-size: 12px; color: var(--zw-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zw-versionNow { font-size: 11px; color: var(--zw-accent); }
 .zw-recallNodes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 11px; color: var(--zw-text-2); }
-.zw-recallList {
+    .zw-recallList {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -2943,20 +3014,80 @@ window.__ModuleLoader__.load({
     .zw-menuItemDanger { color: var(--zw-danger); }
     .zw-menuSep { height: 1px; margin: 4px 6px; background: var(--zw-border); }
 
-    .zw-settings { display: flex; flex-direction: column; gap: 14px; }
-    .zw-settingsRow { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; }
-    .zw-settingsKey { flex: 0 0 auto; color: var(--zw-text-3); }
-    .zw-settingsPath {
-      flex: 1; min-width: 0; padding: 3px 8px; border-radius: 6px;
-      background: var(--zw-bg-sunken); color: var(--zw-text-2);
-      font-size: 11.5px; overflow-wrap: anywhere;
+    /* 设置分区：这一页由 DSH 设置面板渲染，在面板自己的 .zw-root 之外，
+       拿不到 --zw-* 变量，所以整套改用宿主设置页的 --dsw-alias-* 令牌。 */
+    .zw-setPage { display: flex; flex-direction: column; gap: 12px; max-width: 720px; color: var(--dsw-alias-label-primary); }
+    .zw-setHead { display: flex; flex-direction: column; gap: 4px; }
+    .zw-setTitle { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+    .zw-setIntro { margin: 0; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-tertiary); }
+    .zw-setCard {
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 14px 16px; border-radius: var(--dsw-radius-lg);
+      background: var(--dsw-alias-bg-module-platform);
     }
-    .zw-settingsBlock { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--zw-border); }
-    .zw-settingsTitle { font-size: 13px; font-weight: 600; }
-    .zw-settingsHint { font-size: 12px; color: var(--zw-text-3); line-height: 1.55; }
-    .zw-settingsForm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .zw-settingsForm .zw-input { flex: 1; min-width: 220px; }
-    .zw-fileInput { flex: 1; min-width: 200px; font-size: 12px; color: var(--zw-text-2); }
+    .zw-setCardHead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .zw-setCardTitle { flex: 0 0 auto; font-size: 14px; line-height: 22px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+    .zw-setCardHint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+    .zw-setPath {
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 1px 6px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-xs);
+      font-family: var(--ds-font-family-code); font-size: 11px; line-height: 16px;
+      color: var(--dsw-alias-label-secondary);
+    }
+    .zw-setField { display: flex; flex-direction: column; gap: 6px; }
+    .zw-setFieldLabel { font-size: 12px; line-height: 18px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
+    .zw-setInline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .zw-setInput {
+      box-sizing: border-box; flex: 1 1 260px; min-width: 0; height: 32px; padding: 0 10px;
+      border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md);
+      background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+      font: inherit; font-size: 14px;
+    }
+    .zw-setInput:focus { outline: none; border-color: var(--dsw-alias-state-business-primary); }
+    .zw-setInput::placeholder { color: var(--dsw-alias-label-dimmed); }
+    .zw-setSelect {
+      appearance: none; box-sizing: border-box; max-width: 220px; height: 32px; padding: 0 32px 0 10px;
+      border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md);
+      background-color: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 12px;
+      font: inherit; font-size: 13px; cursor: pointer;
+    }
+    .zw-setSelect:focus { outline: none; border-color: var(--dsw-alias-state-business-primary); }
+    .zw-setSelect:disabled { opacity: 0.5; cursor: default; }
+    .zw-setBtn {
+      box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      height: 32px; padding: 0 12px; border: 0.5px solid var(--dsw-alias-border-l3);
+      border-radius: var(--dsw-radius-md); background: transparent; color: var(--dsw-alias-label-primary);
+      font: inherit; font-size: 13px; cursor: pointer;
+    }
+    .zw-setBtn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+    .zw-setBtnPrimary {
+      border-color: transparent; background: var(--dsw-alias-button-primary-fill);
+      color: var(--dsw-alias-label-primary-foreground);
+    }
+    .zw-setBtnPrimary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
+    .zw-setBtn:disabled { opacity: 0.4; cursor: default; }
+    .zw-setBtn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    }
+    .zw-setDivider { height: 0; margin: 2px 0; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+    .zw-setBadge {
+      display: inline-flex; align-items: center; padding: 1px 6px;
+      border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-xs);
+      font-size: 11px; line-height: 16px; color: var(--dsw-alias-state-success-primary);
+    }
+    .zw-setFileInput { flex: 1 1 240px; min-width: 0; font: inherit; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+    .zw-setFileInput::file-selector-button {
+      height: 28px; margin-right: 10px; padding: 0 10px;
+      border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm);
+      background: transparent; color: var(--dsw-alias-label-primary);
+      font: inherit; font-size: 12px; cursor: pointer;
+    }
+    .zw-setNotice { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-warn-label); }
+    .zw-setStatus { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-success-primary); }
+    .zw-setError { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
 
     .zw-frameLayer { pointer-events: none; }
     .zw-frameBox {
@@ -3129,6 +3260,20 @@ window.__ModuleLoader__.load({
     .zw-dupRow { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 
     .zw-knWrap { min-height: 0; }
+    .zw-knBody { flex: 1; min-height: 0; overflow: auto; padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .zw-knTree { display: flex; flex-direction: column; gap: 1px; }
+    .zw-knRow { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; font-size: 12px; color: var(--zw-text); cursor: pointer; }
+    .zw-knRow:hover { background: var(--zw-bg-soft); }
+    .zw-knRowOn { background: var(--zw-bg-soft); box-shadow: inset 2px 0 0 var(--zw-accent); }
+    .zw-knCaret { flex: 0 0 auto; width: 16px; height: 16px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--zw-text-3); cursor: pointer; }
+    .zw-knName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .zw-knGone { color: var(--zw-text-3); font-style: italic; }
+    .zw-knMeta { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+    .zw-knSection { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--zw-border); border-radius: 9px; }
+    .zw-knSectionHead { display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px; }
+    .zw-knSectionTitle { flex: 1 1 auto; font-size: 12px; font-weight: 600; color: var(--zw-text-2); }
+    .zw-knCols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+    .zw-knScope { flex: 0 0 auto; max-width: 150px; }
     .zw-knGraph { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .zw-knBar { flex: 0 0 auto; flex-wrap: wrap; row-gap: 6px; }
     .zw-knBar .zw-knTabs { flex-wrap: wrap; max-width: 100%; }
@@ -3596,7 +3741,7 @@ window.__ModuleLoader__.load({
       return (error && error.message) || String(error)
     }
 
-    async function request(url, options) {
+    async function request(url, options, attempt) {
       // 带 body 的请求统一补 JSON 头，避免调用处漏写 content-type 被服务端 415 拒绝。
       const init = Object.assign({}, options || {})
       if (init.body !== undefined && init.body !== null) {
@@ -3611,6 +3756,12 @@ window.__ModuleLoader__.load({
         const wrapped = new Error((error && error.message) || String(error))
         wrapped.offline = true
         throw wrapped
+      }
+      // 宿主准入：刚启动时页面会话（cookie）可能还没落地，第一次请求会拿到 401。
+      // 这属于启动竞态而不是真没权限，稍等重试两次，别把面板直接打成错误态。
+      if (response.status === 401 && (attempt || 0) < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 200 * ((attempt || 0) + 1)))
+        return request(url, options, (attempt || 0) + 1)
       }
       let payload = null
       try {
@@ -9345,24 +9496,12 @@ function CollectionPicker(props) {
           const nextRect = draft && draft.id === drag.id ? draft.rect : drag.rect
           // 框搬过家之后，把门牌重新贴到框上。
           pinnedFrames.current.delete(drag.id)
-          // 成员交给客户端算：它手里有最新的坐标，服务端不必再猜一遍。
-          const inside = model.nodes
-            .filter((node) => node.id !== drag.id)
-            .filter((node) => {
-              const center = positionOf(node.id)
-              return (
-                center.x >= nextRect.x &&
-                center.x <= nextRect.x + nextRect.w &&
-                center.y >= nextRect.y &&
-                center.y <= nextRect.y + nextRect.h
-              )
-            })
-            .map((node) => node.id)
-          if (props.onUpdateFrame) props.onUpdateFrame(drag.frame, nextRect, inside)
+          // 集合的成员是人定的：拖动只改它摆在画布哪里，不改谁在里面。
+          if (props.onUpdateFrame) props.onUpdateFrame(drag.frame, nextRect, null)
           else if (props.onSaveFrame) {
-            props.onSaveFrame({ id: drag.id, name: drag.frame.name, rect: nextRect, memberIds: inside })
+            props.onSaveFrame({ id: drag.id, name: drag.frame.name, rect: nextRect })
           }
-          // 成员被搬动了，坐标要一起落库，否则下次进来又对不上。
+          // 框的位置要跟着落库，否则下次进来又对不上。
           if (drag.memberStart && drag.memberStart.size) scheduleAutoSave()
           return
         }
@@ -11124,11 +11263,434 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
       return (nodes || []).find((node) => node.id === id) || null
     }
 
+    // 知识网络的四种「读法」：结构 / 覆盖 / 影响 / 图谱。
+    // 关系图的定位是「改连线」，知识网络的定位是「读结构」——
+    // 所以默认读法是结构大纲，图谱只是第四种读法，不再是唯一入口。
+    function knMemoriesOf(entries, nodeId) {
+      return (entries || []).filter((entry) => (entry.nodeIds || []).indexOf(nodeId) >= 0)
+    }
+
+    function knNodeRelationsOf(relations, nodeId) {
+      return (relations || []).filter(
+        (relation) =>
+          (relation.sourceType === 'node' && relation.sourceId === nodeId) ||
+          (relation.targetType === 'node' && relation.targetId === nodeId)
+      )
+    }
+
+    function knChildrenMap(nodes) {
+      const list = nodes || []
+      const ids = new Set(list.map((node) => node.id))
+      const children = {}
+      const roots = []
+      list.forEach((node) => {
+        const parent = node.parentNodeId && ids.has(node.parentNodeId) ? node.parentNodeId : ''
+        if (!parent) {
+          roots.push(node)
+          return
+        }
+        if (!children[parent]) children[parent] = []
+        children[parent].push(node)
+      })
+      return { children: children, roots: roots }
+    }
+
+    // 结构透镜：按 parentNodeId 缩进的大纲树。一眼看出「这个项目有哪些层」。
+    function KnowledgeOutline(props) {
+      const t = props.t
+      const meta = props.meta || {}
+      const nodes = props.nodes || []
+      const entries = props.entries || []
+      const relations = props.relations || []
+      const frames = props.frames || []
+      const selection = props.selection || []
+      const [collapsed, setCollapsed] = useState({})
+      const map = knChildrenMap(nodes)
+      // 成员不按当前范围过滤：集合里的人是你放进去的，切范围不该让它们消失。
+      const allEntries = props.allEntries || entries
+      const allNodes = props.allNodes || nodes
+      const entryById = {}
+      allEntries.forEach((entry) => {
+        entryById[entry.id] = entry
+      })
+      const nodeById = {}
+      nodes.forEach((node) => {
+        nodeById[node.id] = node
+      })
+      const anyNodeById = {}
+      allNodes.forEach((node) => {
+        anyNodeById[node.id] = node
+      })
+      // 命名集合挂在知识对象下面；没挂对象、或挂了个不存在的对象，一律进「未归属集合」。
+      const framesOf = {}
+      const loose = []
+      const seenFrame = {}
+      frames.forEach((frame) => {
+        if (!frame || seenFrame[frame.id]) return
+        seenFrame[frame.id] = true
+        const anchor = frame.nodeId && nodeById[frame.nodeId] ? frame.nodeId : ''
+        if (!anchor) {
+          loose.push(frame)
+          return
+        }
+        if (!framesOf[anchor]) framesOf[anchor] = []
+        framesOf[anchor].push(frame)
+      })
+      const rows = []
+      const toggle = (id) => setCollapsed((prev) => Object.assign({}, prev, { [id]: !prev[id] }))
+      const frameKey = (frame) => 'f:' + frame.id
+      const pushFrame = (frame, depth) => {
+        const open = !collapsed[frameKey(frame)]
+        const members = frame.memberIds || []
+        rows.push({ id: frameKey(frame), kind: 'frame', frame: frame, depth: depth, open: open, count: members.length })
+        if (!open) return
+        members.forEach((id, index) => {
+          const entry = entryById[id]
+          const member = anyNodeById[id]
+          rows.push({
+            id: 'm:' + frame.id + ':' + id + ':' + index,
+            kind: 'member',
+            depth: depth + 1,
+            entry: entry || null,
+            node: member || null,
+            gone: !entry && !member
+          })
+        })
+      }
+      const walk = (node, depth) => {
+        const kids = map.children[node.id] || []
+        const open = !collapsed[node.id]
+        rows.push({
+          id: node.id,
+          kind: 'node',
+          node: node,
+          depth: depth,
+          kids: kids.length,
+          open: open,
+          mem: knMemoriesOf(entries, node.id).length,
+          rel: knNodeRelationsOf(relations, node.id).length
+        })
+        if (open && depth < 6) {
+          kids.forEach((kid) => walk(kid, depth + 1))
+          const held = framesOf[node.id] || []
+          held.forEach((frame) => pushFrame(frame, depth + 1))
+        }
+      }
+      map.roots.forEach((root) => walk(root, 0))
+      const renderCaret = (key, open) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'zw-knCaret',
+            onClick: (event) => {
+              if (event && event.stopPropagation) event.stopPropagation()
+              toggle(key)
+            }
+          },
+          h(Icon, { name: open ? 'chevronDown' : 'chevronRight', size: 12 })
+        )
+      const renderRow = (row) => {
+        if (row.kind === 'section') {
+          return h(
+            'div',
+            { key: row.id, className: 'zw-knSectionHead' },
+            h('div', { className: 'zw-knSectionTitle' }, row.title),
+            h('span', { className: 'zw-count' }, String(row.count))
+          )
+        }
+        if (row.kind === 'member') {
+          if (row.gone) {
+            return h(
+              'div',
+              { key: row.id, className: 'zw-knRow', style: { paddingLeft: 4 + row.depth * 14 } },
+              h('span', { className: 'zw-knCaret' }),
+              h('span', { className: 'zw-knName zw-knGone' }, t('kn.memberGone'))
+            )
+          }
+          const label = row.entry
+            ? labelOf(t, meta.entryTypes, row.entry.type, 'type')
+            : labelOf(t, meta.nodeTypes, row.node.nodeType, 'type')
+          return h(
+            'div',
+            {
+              key: row.id,
+              className: 'zw-knRow',
+              style: { paddingLeft: 4 + row.depth * 14 },
+              onClick: () => {
+                if (row.entry && props.onOpenEntry) props.onOpenEntry(row.entry.id)
+                if (row.node && props.onOpenNode) props.onOpenNode(row.node)
+              }
+            },
+            h('span', { className: 'zw-knCaret' }),
+            h('span', { className: 'zw-badge' }, label),
+            h('span', { className: 'zw-knName' }, row.entry ? row.entry.title : row.node.title)
+          )
+        }
+        if (row.kind === 'frame') {
+          return h(
+            'div',
+            {
+              key: row.id,
+              className: 'zw-knRow',
+              style: { paddingLeft: 4 + row.depth * 14 },
+              onClick: () => toggle(frameKey(row.frame))
+            },
+            renderCaret(frameKey(row.frame), row.open),
+            h(Icon, { name: 'box', size: 12 }),
+            h('span', { className: 'zw-knName' }, row.frame.name),
+            h(
+              'span',
+              { className: 'zw-knMeta' },
+              h('span', { className: 'zw-count' }, String(row.count) + ' ' + t('kn.members'))
+            ),
+            props.onRenameFrame
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'zw-knCaret',
+                    title: t('action.rename'),
+                    onClick: (event) => {
+                      if (event && event.stopPropagation) event.stopPropagation()
+                      props.onRenameFrame(row.frame)
+                    }
+                  },
+                  h(Icon, { name: 'edit', size: 12 })
+                )
+              : null
+          )
+        }
+        return h(
+          'div',
+          {
+            key: row.id,
+            className: 'zw-knRow' + (selection.indexOf(row.id) >= 0 ? ' zw-knRowOn' : ''),
+            style: { paddingLeft: 4 + row.depth * 14 },
+            onClick: () => {
+              if (props.onSelect) props.onSelect(row.id)
+              if (props.onOpenNode) props.onOpenNode(row.node)
+            }
+          },
+          row.kids ? renderCaret(row.id, row.open) : h('span', { className: 'zw-knCaret' }),
+          h('span', { className: 'zw-badge zw-badgeType' }, labelOf(t, meta.nodeTypes, row.node.nodeType, 'type')),
+          h('span', { className: 'zw-knName' }, row.node.title),
+          h(
+            'span',
+            { className: 'zw-knMeta' },
+            row.mem ? h('span', { className: 'zw-count' }, t('kn.memories') + ' ' + row.mem) : null,
+            row.rel ? h('span', { className: 'zw-count' }, t('kn.relations') + ' ' + row.rel) : null,
+            row.kids ? h('span', { className: 'zw-count' }, row.kids + ' ' + t('kn.children')) : null
+          )
+        )
+      }
+      if (loose.length) {
+        rows.push({ id: 'sec:loose', kind: 'section', title: t('kn.unanchored'), count: loose.length })
+        loose.forEach((frame) => pushFrame(frame, 0))
+      }
+      if (!rows.length) return h('div', { className: 'zw-empty' }, t('kn.outline.empty'))
+      return h(
+        'div',
+        { className: 'zw-knBody', onClick: props.onBlank },
+        h('div', { className: 'zw-hint' }, t('kn.outline.hint')),
+        h(
+          'div',
+          { className: 'zw-knTree' },
+          rows.map((row) => renderRow(row))
+        )
+      )
+    }
+
+    // 覆盖透镜：回答「这个库够不够用」——没挂记忆的对象、没决策/规则支撑的系统、没归到对象的记忆。
+    function KnowledgeCoverage(props) {
+      const t = props.t
+      const meta = props.meta || {}
+      const nodes = props.nodes || []
+      const entries = props.entries || []
+      const noMemory = nodes.filter((node) => knMemoriesOf(entries, node.id).length === 0)
+      const noSupport = nodes.filter((node) => {
+        if (node.nodeType !== 'system' && node.nodeType !== 'subsystem') return false
+        const linked = knMemoriesOf(entries, node.id)
+        return !linked.some((entry) => entry.type === 'decision' || entry.type === 'rule')
+      })
+      const orphan = entries.filter((entry) => !(entry.nodeIds || []).length)
+      const section = (key, title, list, rowOf) =>
+        h(
+          'div',
+          { key: key, className: 'zw-knSection' },
+          h(
+            'div',
+            { className: 'zw-knSectionHead' },
+            h('span', { className: 'zw-knSectionTitle' }, title),
+            h('span', { className: 'zw-count' }, String(list.length))
+          ),
+          list.length
+            ? list.slice(0, 50).map(rowOf)
+            : h('div', { className: 'zw-hint' }, t('kn.cov.clean'))
+        )
+      return h(
+        'div',
+        { className: 'zw-knBody', onClick: props.onBlank },
+        h('div', { className: 'zw-hint' }, t('kn.cov.hint')),
+        section('noMemory', t('kn.cov.noMemory'), noMemory, (node) =>
+          h(
+            'div',
+            {
+              key: 'm:' + node.id,
+              className: 'zw-knRow',
+              onClick: () => {
+                if (props.onOpenNode) props.onOpenNode(node)
+              }
+            },
+            h('span', { className: 'zw-badge zw-badgeType' }, labelOf(t, meta.nodeTypes, node.nodeType, 'type')),
+            h('span', { className: 'zw-knName' }, node.title)
+          )
+        ),
+        section('noSupport', t('kn.cov.noSupport'), noSupport, (node) =>
+          h(
+            'div',
+            {
+              key: 's:' + node.id,
+              className: 'zw-knRow',
+              onClick: () => {
+                if (props.onOpenNode) props.onOpenNode(node)
+              }
+            },
+            h('span', { className: 'zw-badge zw-badgeType' }, labelOf(t, meta.nodeTypes, node.nodeType, 'type')),
+            h('span', { className: 'zw-knName' }, node.title),
+            h('span', { className: 'zw-count' }, t('kn.memories') + ' ' + knMemoriesOf(entries, node.id).length)
+          )
+        ),
+        section('orphan', t('kn.cov.orphan'), orphan, (entry) =>
+          h(
+            'div',
+            {
+              key: 'o:' + entry.id,
+              className: 'zw-knRow',
+              onClick: () => {
+                if (props.onOpenEntry) props.onOpenEntry(entry.id)
+              }
+            },
+            h('span', { className: 'zw-badge zw-badgeType' }, labelOf(t, meta.entryTypes, entry.type, 'type')),
+            h('span', { className: 'zw-knName' }, entry.title),
+            h('span', { className: statusTone(entry.status) }, labelOf(t, meta.statuses, entry.status, 'status'))
+          )
+        )
+      )
+    }
+
+    // 影响透镜：上游是「谁决定它」，下游是「它影响谁」。两跳 BFS，够回答改动会波及什么。
+    function KnowledgeImpact(props) {
+      const t = props.t
+      const meta = props.meta || {}
+      const nodes = props.nodes || []
+      const entries = props.entries || []
+      const relations = props.relations || []
+      const nodeMap = {}
+      nodes.forEach((node) => {
+        nodeMap[node.id] = node
+      })
+      const entryMap = {}
+      entries.forEach((entry) => {
+        entryMap[entry.id] = entry
+      })
+      const picked = (props.selection || []).filter((id) => nodeMap[id])[0]
+      const [pick, setPick] = useState(picked || (nodes[0] ? nodes[0].id : ''))
+      if (!nodes.length) return h('div', { className: 'zw-empty' }, t('kn.outline.empty'))
+      const titleOf = (type, id) => {
+        const item = type === 'node' ? nodeMap[id] : entryMap[id]
+        return item ? item.title : id
+      }
+      const collect = (direction) => {
+        const seen = {}
+        const out = []
+        let frontier = [pick]
+        for (let depth = 0; depth < 2; depth += 1) {
+          const next = []
+          frontier.forEach((cur) => {
+            relations.forEach((relation) => {
+              const hit =
+                direction === 'up'
+                  ? relation.targetType === 'node' && relation.targetId === cur
+                  : relation.sourceType === 'node' && relation.sourceId === cur
+              if (!hit) return
+              const type = direction === 'up' ? relation.sourceType : relation.targetType
+              const id = direction === 'up' ? relation.sourceId : relation.targetId
+              const key = type + ':' + id
+              if (seen[key]) return
+              seen[key] = true
+              out.push({ key: key, type: type, id: id, relation: relation.relationType })
+              if (type === 'node') next.push(id)
+            })
+          })
+          frontier = next
+          if (!frontier.length) break
+        }
+        return out
+      }
+      const column = (key, title, list) =>
+        h(
+          'div',
+          { key: key, className: 'zw-knSection' },
+          h(
+            'div',
+            { className: 'zw-knSectionHead' },
+            h('span', { className: 'zw-knSectionTitle' }, title),
+            h('span', { className: 'zw-count' }, String(list.length))
+          ),
+          list.length
+            ? list.map((item) =>
+                h(
+                  'div',
+                  {
+                    key: item.key,
+                    className: 'zw-knRow',
+                    onClick: () => {
+                      if (item.type === 'node') {
+                        if (props.onSelect) props.onSelect(item.id)
+                        if (props.onOpenNode && nodeMap[item.id]) props.onOpenNode(nodeMap[item.id])
+                      } else if (props.onOpenEntry) {
+                        props.onOpenEntry(item.id)
+                      }
+                    }
+                  },
+                  h(
+                    'span',
+                    { className: 'zw-badge zw-badgeType' },
+                    item.type === 'node'
+                      ? labelOf(t, meta.nodeTypes, (nodeMap[item.id] || {}).nodeType, 'type')
+                      : labelOf(t, meta.entryTypes, (entryMap[item.id] || {}).type, 'type')
+                  ),
+                  h('span', { className: 'zw-knName' }, titleOf(item.type, item.id)),
+                  h('span', { className: 'zw-count' }, item.relation)
+                )
+              )
+            : h('div', { className: 'zw-hint' }, t('kn.imp.empty'))
+        )
+      return h(
+        'div',
+        { className: 'zw-knBody', onClick: props.onBlank },
+        h('div', { className: 'zw-hint' }, t('kn.imp.hint')),
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '2px' } },
+          h('span', { className: 'zw-hint' }, t('kn.imp.pick')),
+          h(
+            'select',
+            { className: 'zw-select', value: pick, onChange: (event) => setPick(event.target.value) },
+            nodes.map((node) => h('option', { key: node.id, value: node.id }, node.title))
+          )
+        ),
+        h('div', { className: 'zw-knCols' }, column('up', t('kn.imp.up'), collect('up')), column('down', t('kn.imp.down'), collect('down')))
+      )
+    }
+
     function KnowledgeView(props) {
       const t = props.t
-      const meta = props.meta
+      const meta = props.meta || {}
       const nodes = props.nodes || []
       const view = props.view || 'project'
+      const lens = props.lens || 'structure'
       const types = nodeTypesForView(view)
       const visibleNodes = nodesForView(nodes, view)
       const visibleIds = new Set(visibleNodes.map((node) => node.id))
@@ -11143,41 +11705,86 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         if (!types.length) return true
         return ends.some((id) => id && visibleIds.has(id))
       })
+      const lenses = [
+        { id: 'structure', title: t('kn.lens.structure') },
+        { id: 'coverage', title: t('kn.lens.coverage') },
+        { id: 'impact', title: t('kn.lens.impact') },
+        { id: 'graph', title: t('kn.lens.graph') }
+      ]
+      const scopes = [
+        { id: 'project', title: t('kn.tab.project') },
+        { id: 'work', title: t('kn.tab.work') },
+        { id: 'preference', title: t('kn.tab.preference') },
+        { id: 'global', title: t('kn.tab.global') }
+      ]
+      const bar = h(
+        'div',
+        { className: 'zw-knBar', style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '0 12px 8px' } },
+        h(
+          'div',
+          { className: 'zw-knTabs' },
+          lenses.map((item) =>
+            h(
+              'button',
+              {
+                key: item.id,
+                type: 'button',
+                className: 'zw-knTab' + (item.id === lens ? ' zw-knTabOn' : ''),
+                onClick: () => props.onLens(item.id)
+              },
+              item.title
+            )
+          )
+        ),
+        h(
+          'select',
+          { className: 'zw-select zw-knScope', value: view, onChange: (event) => props.onView(event.target.value) },
+          scopes.map((item) => h('option', { key: item.id, value: item.id }, item.title))
+        ),
+        h(
+          'span',
+          { className: 'zw-viewSub' },
+          visibleNodes.length + ' ' + t('kn.objects') + ' · ' + entries.length + ' ' + t('common.items')
+        ),
+        h('span', { style: { flex: 1 } }),
+        h(
+          'button',
+          { type: 'button', className: 'zw-btn zw-btnPrimary zw-btnSm', onClick: () => props.onCreate(null) },
+          h(Icon, { name: 'plus', size: 13 }),
+          t('kn.new')
+        )
+      )
+      const bodyProps = {
+        t: t,
+        meta: meta,
+        nodes: visibleNodes,
+        entries: entries,
+        allNodes: props.nodes || [],
+        allEntries: props.entries || [],
+        relations: relations,
+        frames: props.frames || [],
+        selection: props.selection,
+        onSelect: props.onSelect,
+        onOpenNode: props.onOpenNode,
+        onOpenEntry: props.onOpenEntry,
+        onRenameFrame: props.onRenameFrame,
+        onBlank: props.onBlank
+      }
+      if (lens !== 'graph')
+        return h(
+          'div',
+          { className: 'zw-knWrap', style: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }, onClick: props.onBlank },
+          bar,
+          lens === 'coverage'
+            ? h(KnowledgeCoverage, bodyProps)
+            : lens === 'impact'
+              ? h(KnowledgeImpact, bodyProps)
+              : h(KnowledgeOutline, bodyProps)
+        )
       return h(
         'div',
         { className: 'zw-knWrap', style: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } },
-        h(
-          'div',
-          { className: 'zw-knBar', style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '0 12px 8px' } },
-          h(
-            'div',
-            { className: 'zw-knTabs' },
-            [{ id: 'project', title: t('kn.tab.project') }, { id: 'work', title: t('kn.tab.work') }, { id: 'preference', title: t('kn.tab.preference') }, { id: 'global', title: t('kn.tab.global') }].map((item) =>
-              h(
-                'button',
-                {
-                  key: item.id,
-                  type: 'button',
-                  className: 'zw-knTab' + (item.id === view ? ' zw-knTabOn' : ''),
-                  onClick: () => props.onView(item.id)
-                },
-                item.title
-              )
-            )
-          ),
-          h(
-            'span',
-            { className: 'zw-viewSub' },
-            visibleNodes.length + ' ' + t('kn.objects') + ' · ' + entries.length + ' ' + t('common.items')
-          ),
-          h('span', { style: { flex: 1 } }),
-          h(
-            'button',
-            { type: 'button', className: 'zw-btn zw-btnPrimary zw-btnSm', onClick: () => props.onCreate(null) },
-            h(Icon, { name: 'plus', size: 13 }),
-            t('kn.new')
-          )
-        ),
+        bar,
         h(
           'div',
           // 关键：这里必须是纵向 flex 容器，否则 GraphView 的 .zw-graphWrap 拿不到高度，
@@ -12317,6 +12924,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
       const [provider, setProvider] = useState('')
       const [model, setModel] = useState('')
       const [enabled, setEnabled] = useState(false)
+      const [autoObserve, setAutoObserve] = useState(true)
       const [storageDraft, setStorageDraft] = useState('')
       const [importMode, setImportMode] = useState('merge')
       const [busy, setBusy] = useState('')
@@ -12331,6 +12939,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         setProvider(route.provider || '')
         setModel(route.model || '')
         setEnabled(route.enabled === true)
+        setAutoObserve(next ? next.autoObserve !== false : true)
       }, [])
 
       const refresh = useCallback(async () => {
@@ -12379,6 +12988,24 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             setStorageDraft(result.storagePath)
           }
           setMessage(t('settings.switched'))
+        } catch (err) {
+          setError(errorText(err, t('error.write')))
+        } finally {
+          setBusy('')
+        }
+      }
+
+      // 自动记忆只有一个开关：开着就每轮结束整理成候选，关掉就完全靠模型自觉。
+      const saveAutoObserve = async (next) => {
+        setBusy('autoObserve')
+        setError('')
+        try {
+          const result = await request(API, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'settings.auto-observe', enabled: next })
+          })
+          setAutoObserve(result ? result.autoObserve !== false : next)
+          setMessage(t('settings.autoSaved'))
         } catch (err) {
           setError(errorText(err, t('error.write')))
         } finally {
@@ -12465,112 +13092,185 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         }
       }
 
+      const currentPath = (info && info.storagePath) || ''
+
       return h(
         'div',
-        { className: 'zw-settings' },
+        { className: 'zw-setPage' },
+        // 设置分区渲染在面板的 .zw-root 之外，拿不到那边挂的样式表，这里自己带一份。
+        h('style', null, CSS),
         h(
-          'div',
-          { className: 'zw-settingsRow' },
-          h('span', { className: 'zw-settingsKey' }, t('settings.storage')),
-          h('span', { className: 'zw-settingsPath' }, (info && info.storagePath) || t('common.loading'))
+          'header',
+          { className: 'zw-setHead' },
+          h('h2', { className: 'zw-setTitle' }, t('settings.sectionLabel')),
+          h('p', { className: 'zw-setIntro' }, t('settings.pageIntro'))
         ),
         h(
-          'div',
-          { className: 'zw-settingsBlock' },
-          h('div', { className: 'zw-settingsTitle' }, t('settings.switchTitle')),
-          h('div', { className: 'zw-settingsHint' }, t('settings.switchHint')),
+          'section',
+          { className: 'zw-setCard' },
           h(
             'div',
-            { className: 'zw-settingsForm' },
-            h('input', {
-              className: 'zw-input',
-              value: storageDraft,
-              placeholder: (info && info.defaultPath) || '',
-              onChange: (event) => setStorageDraft(event.target.value)
-            }),
+            { className: 'zw-setCardHead' },
+            h('span', { className: 'zw-setCardTitle' }, t('settings.storage')),
+            h('code', { className: 'zw-setPath', title: currentPath }, currentPath || t('common.loading'))
+          ),
+          h(
+            'div',
+            { className: 'zw-setField' },
+            h('span', { className: 'zw-setFieldLabel' }, t('settings.switchTitle')),
+            h('p', { className: 'zw-setCardHint' }, t('settings.switchHint')),
             h(
-              'button',
+              'div',
+              { className: 'zw-setInline' },
+              h('input', {
+                className: 'zw-setInput',
+                value: storageDraft,
+                placeholder: (info && info.defaultPath) || '',
+                onChange: (event) => setStorageDraft(event.target.value),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') saveStorage()
+                }
+              }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'zw-setBtn zw-setBtnPrimary',
+                  disabled: busy === 'storage',
+                  onClick: saveStorage
+                },
+                t('settings.switchApply')
+              )
+            )
+          )
+        ),
+        // 自动记忆：每轮对话结束把这一轮整理成「待确认」候选，确认前不进正式库。
+        h(
+          'section',
+          { className: 'zw-setCard' },
+          h(
+            'div',
+            { className: 'zw-setCardHead' },
+            h('span', { className: 'zw-setCardTitle' }, t('settings.autoTitle'))
+          ),
+          h('p', { className: 'zw-setCardHint' }, t('settings.autoHint')),
+          h(
+            'div',
+            { className: 'zw-setInline' },
+            h(
+              'select',
               {
-                type: 'button',
-                className: 'zw-btn zw-btnSm',
-                disabled: busy === 'storage',
-                onClick: saveStorage
+                className: 'zw-setSelect',
+                value: autoObserve ? 'on' : 'off',
+                disabled: busy === 'autoObserve',
+                onChange: (event) => saveAutoObserve(event.target.value === 'on')
               },
-              t('settings.switchApply')
+              h('option', { value: 'on' }, t('settings.autoOn')),
+              h('option', { value: 'off' }, t('settings.autoOff'))
             )
           )
         ),
         h(
-          'div',
-          { className: 'zw-settingsBlock' },
-          h('div', { className: 'zw-settingsTitle' }, t('settings.modelTitle')),
+          'section',
+          { className: 'zw-setCard' },
           h(
             'div',
-            { className: 'zw-settingsHint' },
+            { className: 'zw-setCardHead' },
+            h('span', { className: 'zw-setCardTitle' }, t('settings.modelTitle')),
+            enabled ? h('span', { className: 'zw-setBadge' }, t('settings.modelOn')) : null
+          ),
+          h(
+            'p',
+            { className: 'zw-setCardHint' },
             choices.available ? t('settings.modelHint') : t('settings.modelUnavailable')
           ),
           h(
             'div',
-            { className: 'zw-settingsForm' },
-            h(Select, {
-              value: provider,
-              options: choices.providers.map((item) => ({ id: item.id, label: item.name })),
-              placeholder: t('settings.modelNone'),
-              onChange: (next) => {
-                setProvider(next)
-                setModel('')
-              }
-            }),
-            h(Select, {
-              value: model,
-              options: modelsForProvider.map((item) => ({ id: item.id, label: item.name })),
-              placeholder: t('settings.modelName'),
-              disabled: !provider,
-              onChange: setModel
-            }),
+            { className: 'zw-setInline' },
+            h(
+              'select',
+              {
+                className: 'zw-setSelect',
+                value: provider,
+                disabled: !choices.available,
+                onChange: (event) => {
+                  setProvider(event.target.value)
+                  setModel('')
+                }
+              },
+              h('option', { value: '' }, t('settings.modelNone')),
+              choices.providers.map((item) => h('option', { key: item.id, value: item.id }, item.name))
+            ),
+            h(
+              'select',
+              {
+                className: 'zw-setSelect',
+                value: model,
+                disabled: !provider,
+                onChange: (event) => setModel(event.target.value)
+              },
+              h('option', { value: '' }, t('settings.modelName')),
+              modelsForProvider.map((item) => h('option', { key: item.id, value: item.id }, item.name))
+            ),
             h(
               'button',
               {
                 type: 'button',
-                className: 'zw-btn zw-btnSm' + (enabled ? ' zw-btnPrimary' : ''),
+                className: 'zw-setBtn' + (enabled ? '' : ' zw-setBtnPrimary'),
                 disabled: busy === 'model' || !provider || !model,
                 onClick: () => saveModel(!enabled)
               },
-              enabled ? t('settings.modelOn') : t('settings.modelEnable')
+              enabled ? t('settings.modelDisable') : t('settings.modelEnable')
             )
           )
         ),
         h(
-          'div',
-          { className: 'zw-settingsBlock' },
-          h('div', { className: 'zw-settingsTitle' }, t('settings.exportTitle')),
-          h('div', { className: 'zw-settingsHint' }, t('settings.exportHint')),
+          'section',
+          { className: 'zw-setCard' },
           h(
             'div',
-            { className: 'zw-settingsForm' },
+            { className: 'zw-setCardHead' },
+            h('span', { className: 'zw-setCardTitle' }, t('settings.exportTitle'))
+          ),
+          h('p', { className: 'zw-setCardHint' }, t('settings.exportHint')),
+          h(
+            'div',
+            { className: 'zw-setInline' },
             h(
               'button',
               {
                 type: 'button',
-                className: 'zw-btn zw-btnSm',
+                className: 'zw-setBtn',
                 disabled: busy === 'export',
                 onClick: exportData
               },
               h(Icon, { name: 'copy', size: 12 }),
               t('settings.export')
+            )
+          ),
+          h('div', { className: 'zw-setDivider' }),
+          h(
+            'div',
+            { className: 'zw-setCardHead' },
+            h('span', { className: 'zw-setCardTitle' }, t('settings.importTitle'))
+          ),
+          h('p', { className: 'zw-setCardHint' }, t('settings.importHint')),
+          h(
+            'div',
+            { className: 'zw-setInline' },
+            h(
+              'select',
+              {
+                className: 'zw-setSelect',
+                value: importMode,
+                onChange: (event) => setImportMode(event.target.value)
+              },
+              h('option', { value: 'merge' }, t('settings.importMerge')),
+              h('option', { value: 'replace' }, t('settings.importReplace'))
             ),
-            h('div', { className: 'zw-settingsTitle' }, t('settings.importTitle')),
-            h('div', { className: 'zw-settingsHint' }, t('settings.importHint')),            h(Select, {
-              value: importMode,
-              options: [
-                { id: 'merge', label: t('settings.importMerge') },
-                { id: 'replace', label: t('settings.importReplace') }
-              ],
-              onChange: setImportMode
-            }),
             h('input', {
               ref: fileRef,
-              className: 'zw-fileInput',
+              className: 'zw-setFileInput',
               type: 'file',
               accept: '.json,application/json',
               onChange: (event) => {
@@ -12579,10 +13279,13 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                 event.target.value = ''
               }
             })
-          )
+          ),
+          importMode === 'replace'
+            ? h('p', { className: 'zw-setNotice' }, t('settings.replaceWarning'))
+            : null
         ),
-        message ? h('div', { className: 'zw-settingsHint' }, message) : null,
-        error ? h('div', { className: 'zw-error' }, error) : null
+        message ? h('p', { className: 'zw-setStatus' }, message) : null,
+        error ? h('p', { className: 'zw-setError' }, error) : null
       )
     }
 
@@ -12648,6 +13351,91 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
       )
     }
 
+    // 命名集合的挂靠弹窗：给集合起名，并决定它挂在哪个知识对象下面。
+    function FrameDialog(props) {
+      const t = props.t
+      const meta = props.meta || {}
+      const nodes = props.nodes || []
+      const [value, setValue] = useState(props.value || '')
+      const [anchor, setAnchor] = useState(props.anchorId || '')
+      const valueRef = useRef(value)
+      const anchorRef = useRef(anchor)
+      const pick = (next) => {
+        valueRef.current = next
+        setValue(next)
+      }
+      const pickAnchor = (next) => {
+        anchorRef.current = next
+        setAnchor(next)
+      }
+      const submit = () => {
+        const name = String(valueRef.current || '').trim()
+        if (!name) return
+        props.onSave(name, String(anchorRef.current || ''))
+      }
+      const choices = nodes
+        .filter((node) => node && node.id)
+        .slice()
+        .sort((left, right) => String(left.title).localeCompare(String(right.title)))
+      return h(
+        Modal,
+        {
+          title: props.title,
+          icon: props.icon || 'frame',
+          onClose: props.onClose,
+          closeLabel: t('action.close'),
+          footer: h(
+            React.Fragment,
+            null,
+            h('span', { className: 'zw-modalFootSpacer' }),
+            h(
+              'button',
+              { type: 'button', className: 'zw-btn zw-btnSm zw-btnGhost', onClick: props.onClose },
+              t('action.cancel')
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'zw-btn zw-btnSm zw-btnPrimary', onClick: submit },
+              t('action.save')
+            )
+          )
+        },
+        h(
+          'div',
+          { className: 'zw-form' },
+          h(
+            Field,
+            { label: t('common.name') },
+            h('input', {
+              className: 'zw-input',
+              value: value,
+              autoFocus: true,
+              onChange: (event) => pick(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') submit()
+              }
+            })
+          ),
+          h(
+            Field,
+            { label: t('kn.parent'), hint: t('kn.frameAnchorHint') },
+            h(
+              'select',
+              { className: 'zw-select', value: anchor, onChange: (event) => pickAnchor(event.target.value) },
+              h('option', { value: '' }, t('kn.noParent')),
+              choices.map((node) =>
+                h(
+                  'option',
+                  { key: node.id, value: node.id },
+                  labelOf(t, meta.nodeTypes, node.nodeType, 'type') + ' · ' + node.title
+                )
+              )
+            )
+          )
+        )
+      )
+    }
+
     function DesignMemoryPanel(props) {
       const t = props.t && typeof props.t.has === 'function' ? props.t : createTranslator(ZH)
       const theme = useThemeMode()
@@ -12674,6 +13462,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
       const [selectedId, setSelectedId] = useState('')
       const [selectedNodeId, setSelectedNodeId] = useState('')
       const [knView, setKnView] = useState('project')
+      const [knLens, setKnLens] = useState('structure')
       const [checked, setChecked] = useState([])
       const [graphSelection, setGraphSelection] = useState([])
       // 左栏默认展开（带文字导航），并记住用户自己的展开 / 收起选择。
@@ -12742,6 +13531,22 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         load()
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
+
+      // 自动观察是在宿主侧、每轮对话结束时写库的，面板这边拿的是打开那一刻的快照。
+      // 回到窗口时静默对一次，看到的就是最新的候选；失败不打扰用户。
+      useEffect(() => {
+        const sync = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+          loadState().then(applyState).catch(() => {})
+        }
+        window.addEventListener('focus', sync)
+        const watchDocument = typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+        if (watchDocument) document.addEventListener('visibilitychange', sync)
+        return () => {
+          window.removeEventListener('focus', sync)
+          if (watchDocument) document.removeEventListener('visibilitychange', sync)
+        }
+      }, [applyState])
 
       const mutate = useCallback(
         async (payload, message) => {
@@ -13189,6 +13994,39 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         setSelectedNodeId('')
         setDetailCollapsed(false)
       }, [])
+
+      // 逐层退回：先收右键菜单，再退选择，最后收右侧详情栏。Esc 与「点空白处」共用这一条路径。
+      const goBack = useCallback(() => {
+        if (menu) {
+          setMenu(null)
+          return
+        }
+        const selected = (graphSelection && graphSelection.length) || selectedId || selectedNodeId
+        if (!selected) return
+        setGraphSelection([])
+        setSelectedId('')
+        setSelectedNodeId('')
+        setDetailCollapsed(true)
+      }, [menu, graphSelection, selectedId, selectedNodeId])
+
+      // Esc 在面板里的任何位置都能退回；输入框和弹窗里让给原生行为。
+      useEffect(() => {
+        const onKeyDown = (event) => {
+          if (String(event.key || '') !== 'Escape') return
+          if (modal) return
+          const target = event.target
+          const tag = target && target.tagName ? String(target.tagName).toUpperCase() : ''
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) return
+          goBack()
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [goBack, modal])
+
+      // 点空白处（容器本身，不是任何一行）也退回一次。
+      const blankBack = (event) => {
+        if (event && event.target === event.currentTarget) goBack()
+      }
 
       const openKnowledgeNode = useCallback((node) => {
         if (!node) return
@@ -13888,7 +14726,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
               name: payload.name,
               memberIds: payload.memberIds,
               rect: payload.rect,
-              color: payload.color
+              color: payload.color,
+              nodeId: payload.nodeId
             },
             t('graph.frameSaved')
           ),
@@ -14192,10 +15031,13 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             stats: stats,
             view: knView,
             onView: setKnView,
+            lens: knLens,
+            onLens: setKnLens,
             selection: graphSelection,
             initialConfig: graphView,
             onSelect: onSelectGraphNode,
             onOpenNode: openKnowledgeNode,
+            onOpenEntry: openEntry,
             onMultiSelect: setGraphSelection,
             onClearSelection: () => {
               setSelectedNodeId('')
@@ -14212,6 +15054,8 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             onCreateRelation: (node) => setModal({ type: 'nodeRelation', sourceId: node.id }),
             onDecideRelation: decideRelation,
             frames: frames,
+            onRenameFrame: (frame) => setModal({ type: 'frameName', frame: frame }),
+            onBlank: blankBack,
             layout: data.layout || { positions: {}, updatedAt: '' },
             onSaveFrame: saveFrame,
             onSaveLayout: saveLayout,
@@ -14250,7 +15094,11 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             },
             onRenameFrame: (frame) => setModal({ type: 'frameName', frame: frame }),
             onUpdateFrame: (frame, rect, memberIds) =>
-              saveFrame({ id: frame.id, name: frame.name, rect: rect, memberIds: memberIds }),
+              saveFrame(
+                memberIds
+                  ? { id: frame.id, name: frame.name, rect: rect, memberIds: memberIds }
+                  : { id: frame.id, name: frame.name, rect: rect }
+              ),
             onSearchArea: (frame) => {
               setSelectedId('')
               setGraphSelection([])
@@ -14443,7 +15291,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
           }),
           h(
             'section',
-            { className: 'zw-center' },
+            { className: 'zw-center', onClick: blankBack },
             h(
               'div',
               { className: 'zw-topbar' },
@@ -14530,7 +15378,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             ),
             h(
               'div',
-              { className: 'zw-bodyArea' },
+              { className: 'zw-bodyArea', onClick: blankBack },
               data.status === 'error'
                 ? h(
                     'div',
@@ -15032,23 +15880,29 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
               ))
           : null,
         modal && modal.type === 'frameName'
-          ? h(NameDialog, {
+          ? h(FrameDialog, {
               t: t,
+              meta: data.meta,
+              nodes: data.nodes || [],
               title: modal.frame.id ? t('graph.frameRenameTitle') : t('graph.frameCreateTitle'),
-              label: t('common.name'),
-              value: modal.frame.name,
               icon: 'frame',
-              onSave: async (name) => {
+              value: modal.frame.name,
+              anchorId: modal.frame.nodeId || '',
+              onSave: async (name, nodeId) => {
                 const frame = modal.frame
                 setModal(null)
                 if (frame.id) {
-                  await mutate({ action: 'frame-save', id: frame.id, name: name }, t('graph.frameRenamed'))
+                  await mutate(
+                    { action: 'frame-save', id: frame.id, name: name, nodeId: nodeId },
+                    t('graph.frameRenamed')
+                  )
                 } else {
                   await saveFrame({
                     name: name,
                     color: frame.color,
                     rect: frame.rect,
-                    memberIds: frame.memberIds
+                    memberIds: frame.memberIds,
+                    nodeId: nodeId
                   })
                 }
               },

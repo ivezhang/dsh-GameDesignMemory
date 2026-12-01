@@ -11,7 +11,11 @@ import { pathToFileURL } from 'node:url'
 const root = path.resolve(import.meta.dirname, '..')
 const HOST = path.join(root, 'index.js')
 const CLIENT = path.join(root, 'client.js')
-const LIVE_STORE = 'C:\\Users\\Administrator\\.dsh\\design-memory\\memories.json'
+const LIVE_STORE = path.join(
+  process.env.DSH_HOME || path.join(os.homedir(), '.dsh'),
+  'design-memory',
+  'memories.json'
+)
 
 // ---------------------------------------------------------------- 1. fixture
 async function makeFixture() {
@@ -584,16 +588,20 @@ function applyPost(input) {
         storagePath: 'C:/fake/memories.json',
         defaultPath: 'C:/fake/default.json',
         exists: true,
+        autoObserve: true,
         model: { enabled: false, provider: '', model: '', available: true }
       }
     }
+  }
+  if (input.action === 'settings.auto-observe') {
+    return { ok: true, autoObserve: input.enabled !== false }
   }
   if (input.action === 'settings.model') {
     lastModel = { enabled: input.enabled === true, provider: input.provider || '', model: input.model || '', available: true }
     return { model: lastModel }
   }
   if (input.action === 'settings.storage') {
-    return { settings: { storagePath: input.storagePath, defaultPath: input.storagePath, exists: true, model: lastModel } }
+    return { settings: { storagePath: input.storagePath, defaultPath: input.storagePath, exists: true, autoObserve: true, model: lastModel } }
   }
   if (input.action === 'export') {
     return { exportedAt: new Date().toISOString(), data: { version: live.version, entries: live.entries } }
@@ -1492,26 +1500,38 @@ async function workspaceChecks() {
     'every write request carries content-type: application/json'
   )
 
-  // 设置已经搬进 DSH 设置页：面板里不该再有齿轮
-  const gear = findAll(
-    (node) => node.type === 'button' && node.props && node.props.title === ZH['settings.title']
-  )[0]
-  check(byClass('zw-settingsBlock').length === 0, 'in-app settings panel is gone')
+  // 设置已经搬进 DSH 设置页：面板里不该再有设置界面
+  check(
+    byClass('zw-setPage').length === 0 && byClass('zw-setCard').length === 0,
+    'in-app settings panel is gone'
+  )
   const sectionSlot = slots.find((slot) => slot.options && slot.options.name === 'settings.section')
   check(Boolean(sectionSlot), 'settings section registered for the DSH settings page')
   if (sectionSlot) {
     const settleSection = (passes) => settle(passes, sectionSlot.component)
     await settleSection(8)
-    check(byClass('zw-settingsBlock').length >= 3, 'settings section renders storage / model / data blocks')
+    check(byClass('zw-setPage').length === 1, 'the settings section renders a host-styled page')
+    check(byClass('zw-setCard').length >= 3, 'settings section renders storage / model / data cards')
+    check(byClass('zw-setPath').length === 1, 'the current storage path is shown as a chip')
     check(posts.some((post) => post.action === 'settings.get'), 'settings section asks for current settings')
     check(posts.some((post) => post.action === 'models.list'), 'settings section asks for the model list')
-    const selects = findAll((node) => node.type === 'select')
-    check(selects.length >= 2, 'model provider and model pickers rendered')
-    const providerSelect = selects[0]
+    const selects = byClass('zw-setSelect')
+    check(selects.length >= 4, 'auto memory, model provider, model and import mode pickers rendered')
+    const autoSelect = selects[0]
+    check(Boolean(autoSelect) && autoSelect.props.value === 'on', 'auto memory is on by default')
+    if (autoSelect) {
+      autoSelect.props.onChange({ target: { value: 'off' } })
+      await settleSection(8)
+      check(
+        posts.some((post) => post.action === 'settings.auto-observe' && post.enabled === false),
+        'switching auto memory off posts the setting'
+      )
+    }
+    const providerSelect = selects[1]
     if (providerSelect) {
       providerSelect.props.onChange({ target: { value: 'demo' } })
       await settleSection(6)
-      const modelSelect = findAll((node) => node.type === 'select')[1]
+      const modelSelect = byClass('zw-setSelect')[2]
       if (modelSelect) {
         modelSelect.props.onChange({ target: { value: 'demo-1' } })
         await settleSection(6)
@@ -1527,12 +1547,24 @@ async function workspaceChecks() {
           posts.some((post) => post.action === 'settings.model' && post.provider === 'demo' && post.model === 'demo-1'),
           'enabling the model posts settings.model with the picked route'
         )
+        check(byClass('zw-setBadge').length === 1, 'an active model shows as a status chip')
+        const disableBtn = findAll(
+          (node) => node.type === 'button' && textOf(node).includes(ZH['settings.modelDisable'])
+        )[0]
+        check(Boolean(disableBtn), 'the model button switches to a disable action')
       }
     }
-      const storageBtn = findAll(
+    const storageBtn = findAll(
       (node) => node.type === 'button' && textOf(node).includes(ZH['settings.switchApply'])
     )[0]
     check(Boolean(storageBtn), 'storage switch button rendered')
+    check(byClass('zw-setFileInput').length === 1, 'import offers a file picker')
+    const importSelect = byClass('zw-setSelect')[3]
+    if (importSelect) {
+      importSelect.props.onChange({ target: { value: 'replace' } })
+      await settleSection(6)
+      check(byClass('zw-setNotice').length === 1, 'replace mode warns before overwriting the store')
+    }
     await settleSection(6)
   }
   await settle(10)
@@ -1722,8 +1754,8 @@ async function workspaceChecks() {
       check(frameSaves.length >= 1, 'dragging a frame saves the frame')
       const saved = frameSaves[frameSaves.length - 1]
       check(
-        Boolean(saved) && Array.isArray(saved.memberIds) && saved.memberIds.length >= 1,
-        'the saved frame carries the members that are inside it'
+        Boolean(saved) && saved.memberIds === undefined,
+        'dragging a frame only moves it and never rewrites its members'
       )
       check(
         Boolean(saved) && Boolean(saved.rect) && saved.rect.x !== -210,
@@ -2045,6 +2077,7 @@ async function interactionChecks() {
   // 11.17 Esc 关掉最上层的弹窗，画布数据不受影响
   const knowledgeOk = await navTo(ZH["nav.knowledge"], 12)
   check(knowledgeOk, "keyboard section can reach the knowledge view")
+  await switchKnLens('kn.lens.graph')
   const newBtn = byClass("zw-btnPrimary").find((node) => textOf(node).includes(ZH["kn.new"]))
   if (newBtn) {
     click(newBtn)
@@ -2159,6 +2192,35 @@ async function interactionChecks() {
   }
 }
 
+// 知识网络现在是「读结构」的面，默认落在结构大纲上；
+// 需要画布交互的用例先显式切到「图谱」透镜。
+async function switchKnLens(titleKey) {
+  const tab = byClass('zw-knTab').find((node) => textOf(node).trim() === ZH[titleKey])
+  if (!tab) return false
+  await click(tab)
+  await settle(10)
+  return true
+}
+
+function knScopeSelect() {
+  return (
+    findAll(
+      (node) =>
+        node.type === 'select' &&
+        node.props &&
+        String(node.props.className || '').indexOf('zw-knScope') >= 0
+    )[0] || null
+  )
+}
+
+async function switchKnScope(view) {
+  const select = knScopeSelect()
+  if (!select || !select.props || !select.props.onChange) return false
+  select.props.onChange({ target: { value: view } })
+  await settle(10)
+  return true
+}
+
 async function preferenceChecks() {
   const navItems = byClass('zw-navItem')
   const knowledgeNav = navItems.find((node) => textOf(node).indexOf(ZH['nav.knowledge']) >= 0)
@@ -2168,12 +2230,9 @@ async function preferenceChecks() {
     await settle(10)
   }
 
-  const prefTab = byClass('zw-knTab').find((node) => textOf(node).trim() === ZH['kn.tab.preference'])
-  check(Boolean(prefTab), 'the preference tab is available')
-  if (prefTab) {
-    await click(prefTab)
-    await settle(10)
-  }
+  await switchKnLens('kn.lens.graph')
+  const prefScoped = await switchKnScope('preference')
+  check(prefScoped, 'the preference scope is available')
 
   const prefNode = byClass('zw-gnode').filter((node) => textOf(node).indexOf('偏好') >= 0)[0] || null
   check(Boolean(prefNode), 'preference node is on the canvas')
@@ -2292,8 +2351,80 @@ async function knowledgeChecks() {
   if (!knowledgeNav) return
   click(knowledgeNav)
   await settle(12)
-  check(byClass('zw-knTabs').length === 1, 'knowledge network shows the four view tabs')
-  check(byClass('zw-knTab').length === 4, 'four knowledge views are offered')
+  check(byClass('zw-knTabs').length === 1, 'knowledge network shows the four reading lenses')
+  check(byClass('zw-knTab').length === 4, 'four knowledge lenses are offered')
+  await switchKnLens('kn.lens.structure')
+  check(byClass('zw-knTree').length === 1, 'the structure outline is a first-class reading of the network')
+  check(byClass('zw-knRow').length >= 1, 'the outline lists knowledge objects as rows')
+  check(Boolean(knScopeSelect()), 'the network keeps a scope switch')
+
+  // 集合的成员是人放的：切到更窄的范围也不能让它们从大纲里消失。
+  const outlineRows = () => byClass('zw-knRow')
+  // 集合要真实存在于库里；App 的数据要等一次应答才刷新，所以顺手点一下撤销按钮。
+  live.frames = [
+    {
+      id: 'frm_smoke',
+      name: '战斗记忆框',
+      color: 'teal',
+      note: '',
+      memberIds: live.entries.slice(0, 3).map((item) => item.id),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+  ]
+  const refreshBtn = byClass('zw-undoBtn')[0]
+  if (refreshBtn && refreshBtn.props && refreshBtn.props.onClick) {
+    refreshBtn.props.onClick()
+    await settle(10)
+  }
+  const frameRow = outlineRows().find((node) => textOf(node).includes('战斗记忆框'))
+  check(Boolean(frameRow), 'a named collection shows up in the structure outline')
+  const memberTitles = live.entries.slice(0, 3).map((item) => item.title)
+  const memberRows = () =>
+    outlineRows().filter((node) => memberTitles.some((title) => textOf(node).includes(title)))
+  if (frameRow) {
+    // 集合默认是展开的：只有真的收着才去点开它。
+    if (memberRows().length === 0 && frameRow.props && frameRow.props.onClick) {
+      frameRow.props.onClick({})
+      await settle(6)
+    }
+    check(memberRows().length >= 1, 'a collection shows the memories inside it')
+  }
+  await switchKnScope('preference')
+  await settle(8)
+  if (memberRows().length === 0) {
+    const again = outlineRows().find((node) => textOf(node).includes('战斗记忆框'))
+    if (again && again.props && again.props.onClick) again.props.onClick({})
+    await settle(6)
+  }
+  check(memberRows().length >= 1, 'collection members survive a scope that filters them out')
+  await switchKnScope('project')
+  await settle(8)
+
+  // Esc 与点空白：任何页面都能退回，不只是画布。
+  const plainRow = outlineRows().find(
+    (node) => node.props && typeof node.props.onClick === 'function' && !textOf(node).includes(ZH['kn.members'])
+  )
+  check(Boolean(plainRow), 'the outline is clickable')
+  if (plainRow) {
+    plainRow.props.onClick({})
+    await settle(8)
+    check(byClass('zw-detail').length === 1, 'clicking an outline row opens the detail rail')
+    const escEvent = { key: 'Escape', target: { tagName: 'DIV' }, preventDefault() {}, stopPropagation() {} }
+    ;(windowListeners.keydown || []).slice().forEach((handler) => handler(escEvent))
+    await settle(6)
+    check(byClass('zw-detail').length === 0, 'Escape returns from the outline, not just the canvas')
+    plainRow.props.onClick({})
+    await settle(8)
+    const bodyArea = byClass('zw-bodyArea')[0]
+    check(Boolean(bodyArea), 'the center column exposes a blank area')
+    if (bodyArea && bodyArea.props && bodyArea.props.onClick) {
+      bodyArea.props.onClick({ target: bodyArea, currentTarget: bodyArea })
+      await settle(6)
+      check(byClass('zw-detail').length === 0, 'clicking blank space returns as well')
+    }
+  }
+  await switchKnLens('kn.lens.graph')
 const expandAllBtn = findAll((node) => node.type === 'button' && node.props.title === ZH['graph.expandAll'])[0]
 check(Boolean(expandAllBtn), 'graph offers expand all')
   const knNodes = byClass('zw-gnodeKn')
@@ -2463,12 +2594,16 @@ check(Boolean(expandAllBtn), 'graph offers expand all')
       click(knNav)
       await settle(10)
       {
-        // 知识网络的画布曾经因为外层不是 flex 容器而塌成一百多像素高的窄带，
+        // 知识网络默认落在结构大纲上；画布只在「图谱」透镜里出现。
+        await switchKnLens('kn.lens.structure')
+        check(byClass('zw-knTree').length === 1, 'the network opens on the structure outline')
+        await switchKnLens('kn.lens.graph')
+        // 画布曾经因为外层不是 flex 容器而塌成一百多像素高的窄带，
         // 图被压到左上角、计数徽标跑到画布中间。这里守住容器的布局属性。
         const graphWrap = byClass('zw-graphWrap')[0]
         const hostNode = byClass('zw-knGraph')[0]
         const hostStyle = (hostNode && hostNode.props && hostNode.props.style) || {}
-        check(Boolean(graphWrap), 'knowledge view mounts its own graph canvas')
+        check(Boolean(graphWrap), 'the graph lens mounts the graph canvas')
         check(hostStyle.display === 'flex',
           'knowledge canvas container is a flex column so the canvas can fill the height')
       }
@@ -2485,7 +2620,9 @@ check(Boolean(expandAllBtn), 'graph offers expand all')
       if (newBtn) {
         click(newBtn)
         await settle(8)
-        const typeSelect = byClass('zw-select')[0]
+        const typeSelect = byClass('zw-select').find(
+          (node) => String((node.props && node.props.className) || '').indexOf('zw-knScope') < 0
+        )
         check(Boolean(typeSelect), 'new-object dialog has a type field')
         if (typeSelect && typeSelect.props.onChange) {
           typeSelect.props.onChange({ target: { value: 'workflow' } })

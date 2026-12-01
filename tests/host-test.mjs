@@ -226,12 +226,27 @@ async function boot(dshHome) {
   const toolDefs = []
   const promptSections = []
   let capturedRoute = null
+  // 准入层的替身：测试通过改这两个值，模拟「没会话 / 来源不对 / 不是 owner」。
+  const access = {
+    rejection: undefined,
+    admission: { peer: { principal: { kind: 'owner' } } }
+  }
+  // 会话事件是宿主推给插件的：测试里手动 emit，验证自动观察被触发/被关掉。
+  const listeners = []
+  const emitSession = (name, session, event) => {
+    for (const item of listeners) {
+      if (item.name === name) item.run(session, event)
+    }
+  }
   const mockCtx = {
     tools: {
       list: toolDefs,
       register(def) {
         this.list.push(def)
       }
+    },
+    on(name, run) {
+      listeners.push({ name, run })
     },
     effect(run) {
       run()
@@ -246,6 +261,14 @@ async function boot(dshHome) {
           webServer: {
             register(def) {
               capturedRoute = def
+            }
+          },
+          connection: {
+            requestRejection() {
+              return access.rejection
+            },
+            admit() {
+              return access.admission
             }
           }
         })
@@ -290,6 +313,9 @@ async function boot(dshHome) {
   return {
     mod,
     mockCtx,
+    access,
+    listeners,
+    emitSession,
     toolDefs,
     promptSections,
     route: capturedRoute,
@@ -1582,6 +1608,163 @@ async function runEvolutionSuite() {
 }
 
 // ---------------------------------------------------------------------------
+// 2.9.2 admission suite: 宿主准入层必须挡在所有读写之前
+// ---------------------------------------------------------------------------
+
+async function runAdmissionSuite() {
+  const home = await makeHome('admission')
+  const { api, access } = await boot(home)
+
+  const restore = () => {
+    access.rejection = undefined
+    access.admission = { peer: { principal: { kind: 'owner' } } }
+  }
+
+  await test('a DSH owner session reads the store', async () => {
+    const res = await api.get()
+    eq(res.status, 200, 'owner GET status')
+    ok(res.json && res.json.ok !== false, 'owner GET body should be a state snapshot')
+  })
+
+  await test('a request without a session is rejected with unauthorized', async () => {
+    access.rejection = 401
+    const res = await api.get()
+    eq(res.status, 401, 'unauthenticated GET status')
+    eq(res.json && res.json.error && res.json.error.code, 'unauthorized', 'unauthenticated error code')
+    restore()
+  })
+
+  await test('a foreign origin is rejected with forbidden-origin', async () => {
+    access.rejection = 403
+    const res = await api.post({ action: 'entry-save', title: '不该进来', content: '外部网页不该能写进知微。' })
+    eq(res.status, 403, 'foreign origin POST status')
+    eq(res.json && res.json.error && res.json.error.code, 'forbidden-origin', 'foreign origin error code')
+    restore()
+    const snapshot = await api.get()
+    const written = snapshot.json.entries.some((entry) => entry.title === '不该进来')
+    eq(written, false, 'a rejected write must never reach the store')
+  })
+
+  await test('an admission that resolves no peer is rejected with unauthorized', async () => {
+    access.admission = { rejection: 401 }
+    const res = await api.get()
+    eq(res.status, 401, 'no-peer status')
+    eq(res.json && res.json.error && res.json.error.code, 'unauthorized', 'no-peer error code')
+    restore()
+  })
+
+  await test('a peer that is not the owner is rejected', async () => {
+    access.admission = { peer: { principal: { kind: 'visitor' } } }
+    const res = await api.get()
+    eq(res.status, 403, 'non-owner status')
+    eq(res.json && res.json.error && res.json.error.code, 'forbidden-peer', 'non-owner error code')
+    restore()
+    const after = await api.get()
+    eq(after.status, 200, 'the owner session still gets through')
+  })
+}
+
+// ---------------------------------------------------------------------------
+// suite: automatic observation
+// ---------------------------------------------------------------------------
+
+async function runAutoObserveSuite() {
+  const home = await makeHome('auto-observe')
+  const { api, emitSession } = await boot(home)
+
+  const stateOf = async () => {
+    const res = await api.get()
+    eq(res.status, 200, 'GET status')
+    return res.json
+  }
+  const autoOf = (snapshot) =>
+    (snapshot.entries || []).filter(
+      (entry) => entry.source && String(entry.source.label || '').indexOf('自动观察') === 0
+    )
+  const waitFor = async (predicate, label) => {
+    const deadline = Date.now() + 4000
+    while (Date.now() < deadline) {
+      const snapshot = await stateOf()
+      if (predicate(snapshot)) return snapshot
+      await delay(25)
+    }
+    throw new Error('timed out waiting for ' + label)
+  }
+  const sayUser = (sessionId, text, source) =>
+    emitSession('session/event', { id: sessionId }, {
+      type: 'user/message',
+      data: { role: 'user', source: source || { kind: 'user' }, content: [{ type: 'text', text }] }
+    })
+  const sayAssistant = (sessionId, text) =>
+    emitSession('session/event', { id: sessionId }, {
+      type: 'assistant/message',
+      data: { message: { role: 'assistant', content: [{ type: 'text', text }] } }
+    })
+  const endTurn = (sessionId, turn) =>
+    emitSession('session/event', { id: sessionId }, { type: 'turn/end', data: { turn } })
+
+  const USER_TEXT =
+    '这轮把战斗节奏定了：普通关卡的怪物血量按 90 秒击杀来配，精英怪最多给两次转场，Boss 在第三次换弹后进入狂暴，' +
+    '狂暴期间伤害系数 1.35，但攻击间隔从 3.2 秒延长到 3.6 秒。另外确认掉落表按「关卡档位 + 稀有度」两层权重筛，' +
+    '不再用单一随机池，避免重复刷同一件。关卡里的小怪不再单独配血量，统一走档位继承，只在精英以上才允许覆写数值，' +
+    '这样后面调平衡只改档位表一处。'
+  const AI_TEXT =
+    '结论：普通关卡按 90 秒击杀配血量；精英怪最多两次转场；Boss 第三次换弹后进入狂暴，伤害系数 1.35、攻击间隔 3.6 秒；' +
+    '掉落表改成「关卡档位 + 稀有度」两层权重；小怪血量走档位继承，只有精英以上可以覆写。'
+
+  await test('a finished turn becomes pending candidates without asking', async () => {
+    const before = (await stateOf()).entries.length
+    sayUser('sess_auto', USER_TEXT)
+    sayAssistant('sess_auto', AI_TEXT)
+    endTurn('sess_auto', 1)
+    const snapshot = await waitFor((state) => state.entries.length > before, 'the auto observation to land')
+    const created = autoOf(snapshot)
+    ok(created.length >= 1, 'auto observation should leave at least one candidate')
+    ok(
+      created.every((entry) => entry.status === 'pending'),
+      'everything auto observation writes must stay pending until the user decides'
+    )
+    ok(
+      created.every((entry) => entry.protectionLevel !== 'protected'),
+      'auto observation must never mint a standing agreement'
+    )
+    eq(created[0].sourceConversation, 'dsh:sess_auto', 'the candidate remembers which session it came from')
+  })
+
+  await test('injected context is not mistaken for the user', async () => {
+    const before = autoOf(await stateOf()).length
+    sayUser('sess_inject', USER_TEXT + ' 这段是宿主注入的上下文，不是用户说的话。', {
+      kind: 'system-prompt'
+    })
+    endTurn('sess_inject', 1)
+    await delay(400)
+    eq(autoOf(await stateOf()).length, before, 'injected context alone must not create candidates')
+  })
+
+  await test('auto memory can be switched off and back on', async () => {
+    const off = await api.post({ action: 'settings.auto-observe', enabled: false })
+    eq(off.status, 200, 'toggle off status')
+    eq(off.json && off.json.autoObserve, false, 'auto memory is off')
+    const settings = await api.post({ action: 'settings.get' })
+    eq(
+      settings.json && settings.json.settings && settings.json.settings.autoObserve,
+      false,
+      'settings.get reports auto memory as off'
+    )
+
+    const before = autoOf(await stateOf()).length
+    sayUser('sess_off', USER_TEXT)
+    sayAssistant('sess_off', AI_TEXT)
+    endTurn('sess_off', 1)
+    await delay(400)
+    eq(autoOf(await stateOf()).length, before, 'a disabled auto memory writes nothing')
+
+    const on = await api.post({ action: 'settings.auto-observe', enabled: true })
+    eq(on.json && on.json.autoObserve, true, 'auto memory can be turned back on')
+  })
+}
+
+// ---------------------------------------------------------------------------
 // main
 // ---------------------------------------------------------------------------
 
@@ -1592,6 +1775,8 @@ async function main() {
   await runEvolutionSuite()
   await runWorkspaceSuite()
   await runKnowledgeSuite()
+  await runAdmissionSuite()
+  await runAutoObserveSuite()
 
   const total = passed + failed
   console.log('')
@@ -1799,11 +1984,19 @@ async function runWorkspaceSuite() {
   state = (await api.get()).json
   const area = state.frames.find((item) => item.id === areaId)
   check(Boolean(area), 'memory area survives a layout save')
+  check(area.memberIds.length === 0, 'saving the layout never rewrites a collection on its own')
+  const collected = await api.post({
+    action: 'frame-sync',
+    frames: [{ id: areaId, memberIds: [inner.json.entry.id, idA] }]
+  })
+  check(collected.json.ok === true, 'frame-sync is the explicit way to collect members')
+  state = (await api.get()).json
+  const collectedArea = state.frames.find((item) => item.id === areaId)
   check(
-    area.memberIds.includes(inner.json.entry.id) && area.memberIds.includes(idA),
-    'memories drawn inside the box become its members'
+    collectedArea.memberIds.includes(inner.json.entry.id) && collectedArea.memberIds.includes(idA),
+    'collected members stick to the collection'
   )
-  check(!area.memberIds.includes(outer.json.entry.id), 'memories outside the box stay out')
+  check(!collectedArea.memberIds.includes(outer.json.entry.id), 'memories left outside stay out')
 
   const inArea = await searchFor({ frameId: areaId })
   check(inArea.includes('框内记忆'), 'search by frameId finds memories inside the area')
@@ -1813,7 +2006,7 @@ async function runWorkspaceSuite() {
   check(recallInArea.json.ok === true, 'memory-recall accepts a frameId scope')
   const recallRows = recallInArea.json.items || (recallInArea.json.result && recallInArea.json.result.items) || []
   check(
-    recallRows.every((row) => !row.entry || area.memberIds.includes(row.entry.id)),
+    recallRows.every((row) => !row.entry || collectedArea.memberIds.includes(row.entry.id)),
     'frame-scoped recall only returns memories inside the area'
   )
 
@@ -1834,7 +2027,7 @@ async function runWorkspaceSuite() {
   const nestedSearch = await searchFor({ frameId: areaId })
   check(nestedSearch.includes('框内记忆'), 'search expands nested areas')
 
-  // 记忆区的成员由框的位置决定：把框缩小到只剩一个节点，成员就只剩那一个。
+  // 集合的成员由人决定：只改 rect 的同步只挪位置，成员一个都不动。
   const sync = await api.post({
     action: 'frame-sync',
     frames: [{ id: areaId, rect: { x: 100, y: 80, w: 120, h: 90 } }]
@@ -1842,16 +2035,17 @@ async function runWorkspaceSuite() {
   check(sync.json.ok === true, 'frame-sync updates the area rect')
   state = (await api.get()).json
   const syncedArea = state.frames.find((item) => item.id === areaId)
+  check(syncedArea.rect.w === 120, 'the new rect is stored')
   check(
-    syncedArea.memberIds.includes(inner.json.entry.id),
-    'area membership follows the rect after a sync'
+    syncedArea.memberIds.includes(inner.json.entry.id) && !syncedArea.memberIds.includes(idA),
+    'a rect-only sync moves the area without touching its members'
   )
   check(
     !syncedArea.memberIds.includes(idB),
-    'area membership drops memories that fall outside the rect'
+    'members only change when the client submits them explicitly'
   )
 
-  // 拖动整块记忆区走的是 frame-save：移动后成员要跟着新位置重算。
+  // 拖动整块集合走的是 frame-save：移动后成员仍然一个都不变。
   const moved = await api.post({
     action: 'frame-save',
     id: areaId,
@@ -1862,8 +2056,25 @@ async function runWorkspaceSuite() {
   const movedArea = state.frames.find((item) => item.id === areaId)
   check(
     movedArea.memberIds.includes(inner.json.entry.id) && movedArea.rect.w === 420,
-    'moving an area rebuilds its membership'
+    'moving a collection keeps its members'
   )
+
+  // 命名集合挂到知识对象下面：合法锚点存得住，乱填的锚点会被清成空。
+  const anchorNode = await api.post({ action: 'node-save', title: '挂靠用对象', nodeType: 'system' })
+  const anchorNodeId = anchorNode.json.node.id
+  const anchored = await api.post({
+    action: 'frame-save',
+    id: areaId,
+    name: '星云区',
+    nodeId: anchorNodeId
+  })
+  check(anchored.json.ok === true, 'frame-save accepts a node anchor')
+  check(anchored.json.frame.nodeId === anchorNodeId, 'a collection keeps the object it is anchored to')
+  const bogus = await api.post({ action: 'frame-save', id: areaId, nodeId: 'knd_does_not_exist' })
+  check(bogus.json.ok === true, 'frame-save tolerates an anchor that points nowhere')
+  check(bogus.json.frame.nodeId === '', 'an anchor to a missing object is cleared')
+  const reAnchored = await api.post({ action: 'frame-save', id: areaId, nodeId: anchorNodeId })
+  check(reAnchored.json.frame.nodeId === anchorNodeId, 'a collection can be anchored again')
 
   // 删掉一块记忆区：区域没了，里面的记忆还在。
   const areaGone = await api.post({ action: 'frame-delete', id: areaId })

@@ -288,7 +288,7 @@ const KNODE_LABEL = {
 }
 
 const KNODE_HINT = {
-  project: '一个游戏项目，例如 N2 · 猎星者',
+  project: '一个游戏项目，例如「战斗系统改造」',
   system: '项目里的一块系统，例如装备系统、怪物系统',
   subsystem: '系统下面的一层，例如掉落规则',
   concept: '具体的业务对象：怪物、装备、技能、副本、材料',
@@ -415,7 +415,7 @@ const LIMITS = {
 }
 
 const DEFAULT_PROJECT_ID = 'prj_default'
-const DEFAULT_PROJECT_NAME = 'N2 · 猎星者'
+const DEFAULT_PROJECT_NAME = '我的项目'
 
 const META = {
   version: STORE_VERSION,
@@ -846,6 +846,8 @@ function normalizeFrame(raw, allowedIds, now) {
     note: cleanText(raw.note, LIMITS.frameNote),
     color: normalizeCollectionColor(raw.color),
     rect: normalizeFrameRect(raw.rect),
+    // nodeId：这个命名集合挂在哪个知识对象下面。空串=还没归属，进「未归属集合」。
+    nodeId: cleanLine(raw.nodeId, 64),
     memberIds,
     createdAt: isIsoDate(raw.createdAt) ? raw.createdAt : now,
     updatedAt: isIsoDate(raw.updatedAt) ? raw.updatedAt : isIsoDate(raw.createdAt) ? raw.createdAt : now
@@ -1523,11 +1525,11 @@ function pruneStore(store) {
       store.layout.hidden = store.layout.hidden.filter((id) => nodeIds.has(id))
     }
   }
-  rebuildFrameMembers(store)
+  pruneFrameMembers(store)
   return store
 }
 
-// 记忆框是「空间容器」：框里的节点自动属于这个框。
+// 记忆框是「命名集合」：由人挂到某个知识对象下面，成员由人决定。
 // 只要知道每个节点的坐标，成员就不该依赖用户手动维护。
 function nodeCenters(store) {
   const centers = new Map()
@@ -1558,32 +1560,42 @@ function insideRect(rect, point) {
   return point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h
 }
 
-// 用坐标重算所有带 rect 的框的成员；没有 rect 的老框保留手动成员。
-// 只有「真的保存过布局」时才重算，否则一次空布局会把成员洗掉。
-// skipIds 里的框这一轮不动：客户端刚明确提交过成员，坐标重算不该把它算丢。
-function rebuildFrameMembers(store, skipIds) {
-  const skip = skipIds instanceof Set ? skipIds : null
-  const centers = nodeCenters(store)
-  const saved = Boolean(store.layout && store.layout.updatedAt) && centers.size > 0
+// 记忆框现在是「命名集合」：成员由人决定，坐标只是画布上摆在哪。
+// 所以保存布局不再重算成员——只把指向已删对象的悬空 id 清掉。
+// 想按几何重新圈一遍，走明确的「按框内更新成员」动作（collectFrameMembers）。
+function pruneFrameMembers(store) {
   const known = new Set(store.entries.map((entry) => entry.id))
+  ;(store.nodes || []).forEach((node) => known.add(node.id))
   ;(store.frames || []).forEach((frame) => known.add(frame.id))
   for (const frame of store.frames || []) {
-    if (skip && skip.has(frame.id)) continue
     const members = []
-    if (frame.rect && saved) {
-      for (const [id, point] of centers) {
-        if (id === frame.id) continue
-        if (insideRect(frame.rect, point)) members.push(id)
-      }
-    } else {
-      for (const id of frame.memberIds || []) {
-        if (id !== frame.id && known.has(id)) members.push(id)
-      }
+    for (const id of frame.memberIds || []) {
+      if (id !== frame.id && known.has(id)) members.push(id)
     }
-    members.sort()
     frame.memberIds = members.slice(0, LIMITS.frameMembers)
   }
   return store
+}
+
+// 明确要求时才按坐标圈成员：画一个新框、或用户点「按框内更新」。
+function collectFrameMembers(store, frame) {
+  if (!frame || !frame.rect) return frame
+  const centers = nodeCenters(store)
+  const members = []
+  for (const [id, point] of centers) {
+    if (id === frame.id) continue
+    if (insideRect(frame.rect, point)) members.push(id)
+  }
+  members.sort()
+  frame.memberIds = members.slice(0, LIMITS.frameMembers)
+  return frame
+}
+
+// 集合挂在哪个知识对象下：只认库里真实存在的对象，别的一律当「未归属」。
+function frameAnchorId(store, raw) {
+  const id = cleanLine(raw, 64)
+  if (!id) return ''
+  return (store.nodes || []).some((node) => node.id === id) ? id : ''
 }
 
 function collectionIdsOf(store, entryId) {
@@ -4159,16 +4171,18 @@ function saveFrame(store, input) {
     }
   }
   const rect = normalizeFrameRect(input && input.rect)
+  const anchor = frameAnchorId(store, input && input.nodeId)
   if (existing) {
     if (name) existing.name = name
     if (memberIds) existing.memberIds = memberIds
     if (input && input.rect !== undefined) existing.rect = rect
+    if (input && input.nodeId !== undefined) existing.nodeId = anchor
     if (input && input.color !== undefined) existing.color = normalizeCollectionColor(input.color)
     if (input && input.note !== undefined) existing.note = cleanText(input.note, LIMITS.frameNote)
     existing.updatedAt = isoNow()
-    // 成员以客户端提交的那份为准（画框、拖框、拖节点的当下它最清楚框里有什么）；
-    // 只有没提交成员时才按坐标重算，否则刚框住的东西会被一次重算洗掉。
-    if (existing.rect && !memberIds) rebuildFrameMembers(store)
+    // 成员以客户端提交的那份为准（画框的当下它最清楚框里有什么）；
+    // 没提交成员时保留原有成员，绝不按坐标重算——框是命名集合，不是空间容器。
+    if (existing.rect && !memberIds) pruneFrameMembers(store)
     return { frame: existing, created: false }
   }
   if (store.frames.length >= LIMITS.frames) throw httpError(400, 'too-many-frames', '记忆框数量达到上限 ' + LIMITS.frames)
@@ -4179,12 +4193,15 @@ function saveFrame(store, input) {
     note: cleanText(input && input.note, LIMITS.frameNote),
     color: normalizeCollectionColor(input && input.color),
     rect,
+    nodeId: anchor,
     memberIds: memberIds || [],
     createdAt: isoNow(),
     updatedAt: isoNow()
   }
   store.frames.push(frame)
-  if (frame.rect && !memberIds) rebuildFrameMembers(store)
+  // 客户端画框时一般会带上成员；万一没带，这一下才按几何圈一次，之后不再自动重算。
+  if (frame.rect && !memberIds) collectFrameMembers(store, frame)
+  pruneFrameMembers(store)
   return { frame, created: true }
 }
 
@@ -4205,18 +4222,18 @@ function deleteFrame(store, input) {
   return { deleted: id, name: frame.name }
 }
 
-// 拖完节点后由前端调用：把「谁在哪个框里」按当前坐标重算并落库。
+// 拖动落库：只更新坐标与显式提交的成员/归属，不再按几何重算成员。
 function syncFrames(store, input) {
   const incoming = Array.isArray(input && input.frames) ? input.frames : []
   const nodeIds = new Set(store.entries.map((entry) => entry.id))
   store.frames.forEach((frame) => nodeIds.add(frame.id))
-  // 这次明确提交过成员的框，跳过坐标重算，免得把客户端刚算好的成员洗掉。
-  const pinned = new Set()
+  // 同步只改坐标和显式提交的成员；没提交成员的框保持原样，不再按几何重算。
   let updated = 0
   for (const patch of incoming) {
     const frame = store.frames.find((item) => item.id === cleanLine(patch && patch.id, 64))
     if (!frame) continue
     if (patch && patch.rect !== undefined) frame.rect = normalizeFrameRect(patch.rect)
+    if (patch && patch.nodeId !== undefined) frame.nodeId = frameAnchorId(store, patch.nodeId)
     if (Array.isArray(patch && patch.memberIds)) {
       const seen = new Set()
       const members = []
@@ -4228,13 +4245,11 @@ function syncFrames(store, input) {
         if (members.length >= LIMITS.frameMembers) break
       }
       frame.memberIds = members
-      pinned.add(frame.id)
     }
     frame.updatedAt = isoNow()
     updated += 1
   }
-  // 没在这次同步里出现的框，仍旧按「框内坐标」重算，保持老行为。
-  rebuildFrameMembers(store, pinned)
+  pruneFrameMembers(store)
   return { frames: store.frames, updated }
 }
 
@@ -4269,8 +4284,8 @@ function saveLayout(store, input) {
     }
   }
   store.layout = { positions, hidden, updatedAt: isoNow() }
-  // 坐标变了，框内的成员就跟着变——这是「框」作为空间容器的语义。
-  rebuildFrameMembers(store)
+  // 布局保存只动坐标和隐藏状态；框的成员是人定的，不再被一次保存重算。
+  pruneFrameMembers(store)
   return { layout: store.layout, saved: Object.keys(positions).length, frames: store.frames }
 }
 
@@ -5949,6 +5964,8 @@ export function apply(ctx) {
   let chain = Promise.resolve()
   // 用户选择的整理模型：provider + model。留空表示只用本地启发式整理。
   let modelRoute = { provider: '', model: '', enabled: false }
+  // 自动观察开关：每轮对话结束后把这一轮整理成「待确认」候选。默认开启。
+  let autoObserve = true
 
   async function readConfig() {
     try {
@@ -5966,6 +5983,8 @@ export function apply(ctx) {
           enabled: parsed.model.enabled === true
         }
       }
+      // 只在明确关掉时才算关：老配置文件里没有这个字段，按默认开启处理。
+      if (parsed && parsed.autoObserve === false) autoObserve = false
     } catch (error) {
       // 没有配置文件就用默认位置
     }
@@ -5976,7 +5995,7 @@ export function apply(ctx) {
       await mkdir(defaultDir, { recursive: true })
       await writeFile(
         configFile,
-        JSON.stringify({ storageFile, model: modelRoute }, null, 2),
+        JSON.stringify({ storageFile, autoObserve, model: modelRoute }, null, 2),
         'utf8'
       )
     } catch (error) {
@@ -6500,8 +6519,52 @@ export function apply(ctx) {
     }
   })
 
-  async function handler(req, res) {
+  // 宿主准入：DSH 自己的 /api 通道走 connection.admit，插件自己的路由不该绕开同一条栅栏。
+  //   requestRejection → 信任栅栏（Host / Origin），401 表示没有会话、403 表示来路不对
+  //   admit            → 把 cookie 换成 peer 身份，只认 owner；别的 peer 一律拒
+  // 适配层：宿主没挂 connection 服务时（或者它不是我们认识的形状）退回本机 Origin 检查，
+  // 面板不至于打不开；只要宿主给了准入层，就一定走准入层。
+  function admitRequest(connection, req) {
+    if (!connection || typeof connection.requestRejection !== 'function') return null
+    let rejection
     try {
+      rejection = connection.requestRejection(req)
+    } catch (error) {
+      console.warn('[design-memory] trust check failed:', error && error.message)
+      return { status: 403, code: 'forbidden-origin', message: '无法确认这次请求的来路，已拒绝' }
+    }
+    if (rejection !== undefined) {
+      return rejection === 401
+        ? { status: 401, code: 'unauthorized', message: '需要从 DSH 页面发起请求才能访问知微' }
+        : { status: 403, code: 'forbidden-origin', message: '只允许来自本机 DSH 页面的请求' }
+    }
+    if (typeof connection.admit !== 'function') return null
+    let admission
+    try {
+      admission = connection.admit(req)
+    } catch (error) {
+      console.warn('[design-memory] peer admission failed:', error && error.message)
+      return { status: 403, code: 'forbidden-peer', message: '无法确认这次请求的身份，已拒绝' }
+    }
+    const peer = admission && admission.peer
+    if (!peer) {
+      return admission && admission.rejection === 401
+        ? { status: 401, code: 'unauthorized', message: '需要从 DSH 页面发起请求才能访问知微' }
+        : { status: 403, code: 'forbidden-peer', message: '只允许本机 DSH 页面的会话访问知微' }
+    }
+    const kind = peer.principal && peer.principal.kind
+    if (kind !== 'owner') {
+      return { status: 403, code: 'forbidden-peer', message: '只允许 owner 身份的会话访问知微' }
+    }
+    return null
+  }
+
+  async function handler(req, res, connection) {
+    try {
+      const blocked = admitRequest(connection, req)
+      if (blocked) {
+        return sendJson(res, blocked.status, { ok: false, error: { code: blocked.code, message: blocked.message } })
+      }
       const requestOrigin = req.headers.origin
       if (requestOrigin !== undefined && !isLoopbackOrigin(requestOrigin)) {
         return sendJson(res, 403, { ok: false, error: { code: 'forbidden-origin', message: '只允许来自本机 DSH 页面的请求' } })
@@ -6595,10 +6658,16 @@ export function apply(ctx) {
             storagePath: storageFile,
             defaultPath: path.join(defaultDir, 'memories.json'),
             exists: existsSync(storageFile),
+            autoObserve: autoObserve,
             model: modelStatus()
           },
           counts: stats()
         })
+      }
+      if (action === 'settings.auto-observe' || action === 'settings.autoObserve') {
+        autoObserve = input.enabled !== false
+        await writeConfig()
+        return sendJson(res, 200, { ok: true, autoObserve: autoObserve })
       }
       if (action === 'settings.storage') {
         const target = cleanLine(input.path, 400)
@@ -6712,12 +6781,145 @@ export function apply(ctx) {
     }
   }
 
-  ctx.inject(['webServer'], (webCtx) => {
+  // 注册路由的同时拿到 connection：两者都是 DSH Web 端必备服务，
+  // 没有 connection 就没有页面，所以这里按「必定存在」注入；
+  // 真遇到缺服务的老宿主，admitRequest 会退回本机 Origin 检查。
+  ctx.inject(['webServer', 'connection'], (webCtx) => {
+    const connection = webCtx.connection
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'prefix', path: ROUTE_PATH, handler }),
+      () => webCtx.webServer.register({
+        kind: 'prefix',
+        path: ROUTE_PATH,
+        handler: (req, res) => handler(req, res, connection)
+      }),
       'design-memory: 知微 knowledge api'
     )
   })
+
+  // --- 自动观察 -------------------------------------------------------------
+  // 光靠系统提示里那句「结束后记得 observe」不够：模型常常直接回答用户就走了，
+  // 库十天不动。这里补一条宿主侧兜底 —— 一轮对话结束时，把这一轮的原话交给
+  // 观察引擎跑一遍。
+  // 三条硬约束：只观察人真正说的话（agent.inject 的注入内容不算）；产出的记忆
+  // 一律是「待确认」候选（引擎写 status=pending），不替用户确认任何约定；
+  // 候选堆着没人拍板时先停手，免得噪声越滚越大。
+  const AUTO_OBSERVE_MIN_CHARS = 260
+  const AUTO_OBSERVE_MAX_CHARS = 6000
+  const AUTO_OBSERVE_COOLDOWN_MS = 90 * 1000
+  const AUTO_OBSERVE_PENDING_LIMIT = 40
+  const AUTO_OBSERVE_MAX_SESSIONS = 8
+  const observeSlots = new Map()
+
+  function sessionKeyOf(session) {
+    const id = session && session.id
+    if (id === undefined || id === null) return ''
+    return String(id)
+  }
+
+  function messageTextOf(content) {
+    if (!Array.isArray(content)) return ''
+    let out = ''
+    for (const block of content) {
+      if (block && block.type === 'text' && typeof block.text === 'string') out += block.text
+    }
+    return out
+  }
+
+  function observeSlotFor(session) {
+    const key = sessionKeyOf(session)
+    if (!key) return null
+    let slot = observeSlots.get(key)
+    if (!slot) {
+      // 只留最近几个会话的缓冲，长期挂着的会话不会把内存攒住。
+      while (observeSlots.size >= AUTO_OBSERVE_MAX_SESSIONS) {
+        const oldest = observeSlots.keys().next()
+        if (oldest.done) break
+        observeSlots.delete(oldest.value)
+      }
+      slot = { key: key, lines: [], chars: 0, lastAt: 0, running: false }
+      observeSlots.set(key, slot)
+    }
+    return slot
+  }
+
+  function rememberTurnText(slot, role, text) {
+    const clean = cleanText(text, 2400)
+    if (!clean) return
+    slot.lines.push(role + '：' + clean)
+    slot.chars += clean.length
+    while (slot.lines.length > 1 && slot.chars > AUTO_OBSERVE_MAX_CHARS) {
+      const dropped = slot.lines.shift()
+      slot.chars -= dropped.length
+    }
+  }
+
+  async function autoObserveTurn(slot) {
+    if (!autoObserve || !slot || slot.running) return
+    if (slot.chars < AUTO_OBSERVE_MIN_CHARS) return
+    // 冷却：连续几轮都在聊同一件事时，别把同一段结论反复塞进候选池。
+    if (Date.now() - slot.lastAt < AUTO_OBSERVE_COOLDOWN_MS) return
+    const text = slot.lines.join('\n')
+    slot.lines = []
+    slot.chars = 0
+    slot.running = true
+    try {
+      await ready
+      const pending = state.entries.filter((entry) => entry.status === 'pending').length
+      if (pending >= AUTO_OBSERVE_PENDING_LIMIT) return
+      const result = await persist((current) =>
+        observeMemories(current, {
+          text: text,
+          conversationId: 'dsh:' + slot.key,
+          autoCreate: true,
+          confidence: 0.6
+        })
+      )
+      slot.lastAt = Date.now()
+      const created = result && result.created ? result.created.length : 0
+      const updated = result && result.updated ? result.updated.length : 0
+      if (created || updated) {
+        console.log('[design-memory] 自动观察：新建 ' + created + ' 条候选，更新 ' + updated + ' 条记忆')
+      }
+    } catch (error) {
+      console.warn('[design-memory] 自动观察失败：', error && error.message)
+    } finally {
+      slot.running = false
+    }
+  }
+
+  // 宿主契约万一没有 session 事件（老版本或测试替身），少一条兜底也不该连累其它能力。
+  try {
+    if (typeof ctx.on === 'function') {
+      ctx.on('session/event', (session, event) => {
+        if (!event || typeof event.type !== 'string') return
+        const type = event.type
+        if (type !== 'user/message' && type !== 'assistant/message' && type !== 'turn/end') return
+        const slot = observeSlotFor(session)
+        if (!slot) return
+        if (type === 'turn/end') {
+          void autoObserveTurn(slot)
+          return
+        }
+        const data = event.data || {}
+        if (type === 'user/message') {
+          // 只收人打的字：agent.inject 注入的上下文（文件变更、技能内容、定时任务）不是用户意图。
+          const source = data.source || {}
+          if (source.kind !== 'user') return
+          rememberTurnText(slot, '用户', messageTextOf(data.content))
+          return
+        }
+        const message = data.message
+        if (!message || message.role !== 'assistant') return
+        rememberTurnText(slot, '助手', messageTextOf(message.content))
+      })
+      ctx.on('session/disposed', (session) => {
+        const key = sessionKeyOf(session)
+        if (key) observeSlots.delete(key)
+      })
+    }
+  } catch (error) {
+    console.warn('[design-memory] 自动观察没有挂上：', error && error.message)
+  }
 
   // 静态提示：告诉模型「知微」存在，以及什么时候该召回、什么时候该沉淀。
   // 真实调用仍然通过 design_memory_recall / design_memory_observe 工具完成，

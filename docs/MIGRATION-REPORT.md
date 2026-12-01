@@ -3,7 +3,7 @@
 > 这份报告由 `tests/migration-report.mjs` 生成：拿一份真实库的副本在临时目录里跑一遍迁移，
 > 对比迁移前后，**不改动**线上文件。
 
-源文件：`C:\Users\Administrator\.dsh\design-memory\memories.json`
+源文件：`%USERPROFILE%\.dsh\design-memory\memories.json`
 
 ## 迁移前后
 

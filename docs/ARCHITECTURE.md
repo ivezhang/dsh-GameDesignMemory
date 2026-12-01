@@ -61,6 +61,7 @@
 - **读**：`GET /design-memory/api` 直接返回整库状态（记忆、关系、集合、知识对象、布局、视图）；界面一次拿全，后续都在内存里操作，避免零碎请求。
 - **写**：所有写操作都经 `persist()`，它持有一把进程内锁：读当前文件 → 应用变更 → 规范化 → 写临时文件 → 原子替换，失败则回滚到内存快照。并发写不会互相覆盖。
 - **错误**：业务层用 `httpError(status, code, message)` 抛出，前端统一把 `message` 显示成红条，`code` 用于判断（例如 `protected` 会提示先解除保护）。
+- **准入**（2.9.2 起）：handler 的第一件事不是解析请求，而是 `admitRequest(connection, req)`——`connection.requestRejection(req)` 过 Host / Origin 信任栅栏，`connection.admit(req)` 把 cookie 换成 peer 身份并要求 `principal.kind === 'owner'`。401 / 403 之后直接返回，库都不读。路由注册也从 `inject(['webServer'])` 改成 `inject(['webServer', 'connection'])`；宿主没提供 `connection` 时退回原来的本机 Origin 检查（老宿主不至于打不开面板）。
 
 ## 四、AI 是怎么接进来的
 

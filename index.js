@@ -1931,17 +1931,21 @@ function suggestTitle(text) {
   return title.slice(0, 32) + '…'
 }
 
+// 标签只认两种来源：库里已经在用的词（词表自收敛），以及同一篇正文里
+// 至少重复出现两次的词。以前把每个 2-4 字窗口都当候选，于是切出
+// 「才是其豪 / 会全表无」这类碎片，现在不再产这种词。
+const GENERIC_TAGS = new Set(['口径', '配置', '流程', '规范', '方法', '说明', '记录', '问题', '结论', '方案', '细节', '规则', '经验', '备忘', '更新', '版本', '要点', '整理', '实现', '分析', '做法', '情况', '内容', '部分'])
+
 function tokenizeForTags(text) {
   const cleaned = String(text || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[A-Za-z0-9_./\\:-]+/g, ' ')
-    .replace(/[，。、；：！？（）【】《》""''…—–\-+*#>`~]/g, ' ')
+    .replace(/[，。、；：！？（）【】《》“”‘’…—–\-+*#>`~]/g, ' ')
   const chunks = cleaned.split(/\s+/).filter(Boolean)
   const counts = new Map()
   for (const chunk of chunks) {
-    if (chunk.length < 2 || chunk.length > 8) continue
-    if (TAG_STOPWORDS.has(chunk)) continue
-    for (let size = 4; size >= 2; size -= 1) {
+    if (chunk.length < 3 || chunk.length > 8) continue
+    for (let size = 4; size >= 3; size -= 1) {
       for (let start = 0; start + size <= chunk.length; start += 1) {
         const token = chunk.slice(start, start + size)
         if (TAG_STOPWORDS.has(token)) continue
@@ -1950,6 +1954,23 @@ function tokenizeForTags(text) {
     }
   }
   return counts
+}
+
+// 标题是人写的结论，比正文里的滑窗可靠：按分隔符切开，取前两段当标签。
+function tagsFromTitle(title) {
+  const raw = String(title || '').replace(/\s+/g, ' ')
+  const parts = raw.split(/[：:，,、；;。·|/（）()「」【】\s]+/)
+  const out = []
+  for (const part of parts) {
+    const token = part.replace(/^[0-9]+[.、)]?\s*/, '').replace(/^[-*•]\s*/, '').trim()
+    if (!token || token.length < 2 || token.length > 12) continue
+    if (GENERIC_TAGS.has(token)) continue
+    if (/^[0-9.%$]+$/.test(token)) continue
+    if (out.some((existing) => existing.toLowerCase() === token.toLowerCase())) continue
+    out.push(token)
+    if (out.length >= 2) break
+  }
+  return out
 }
 
 function inferTags(text, corpusTags, limit) {
@@ -1962,12 +1983,13 @@ function inferTags(text, corpusTags, limit) {
     const hits = haystack.split(key).length - 1
     if (hits > 0) counts.set(tag, (counts.get(tag) || 0) + hits * 6 + tag.length)
   }
-  for (const [token, weight] of tokenizeForTags(text)) {
-    if (counts.has(token)) {
-      counts.set(token, counts.get(token) + weight)
-    } else if (weight >= 3) {
-      counts.set(token, weight)
-    }
+  for (const token of tokenizeForTags(text).keys()) {
+    if (token.length < 3) continue
+    const occurrences = haystack.split(lowerText(token)).length - 1
+    if (occurrences < 2) continue
+    const weight = occurrences * 2 + token.length
+    if (counts.has(token)) counts.set(token, counts.get(token) + weight)
+    else counts.set(token, weight)
   }
   return Array.from(counts.entries())
     .sort((left, right) => right[1] - left[1] || right[0].length - left[0].length)
@@ -1987,7 +2009,10 @@ function suggestEntry(input, store) {
   for (const collection of store.collections) {
     for (const tag of collection.tags) corpus.add(tag)
   }
-  const tags = inferTags(text, Array.from(corpus), 6)
+  const titleTags = tagsFromTitle(title)
+  const tags = Array.from(
+    new Set(titleTags.concat(inferTags(text, Array.from(corpus), 6 - titleTags.length)))
+  ).slice(0, 6)
   const projectGuess = guessProject(text, store, input && input.projectId)
   return {
     title,
@@ -3629,6 +3654,180 @@ function tidyApply(state, input) {
     relations: confirmed,
     counts: { merges: merged.length, relations: confirmed.length }
   }
+}
+
+// 全库整理：整理中心里「机器能安全处理」的几类毛病一次做完。
+// 六个动作：删归档碎片、洗标签、补一句话、改切片标题、按集合归位、合并高重复。
+// dryRun 默认 true 只出计划；真跑可撤销（tidy-full 在撤销名单里）。
+function tidyTagList(tags, context) {
+  const list = []
+  const seen = new Set()
+  for (const tag of Array.isArray(tags) ? tags : []) {
+    const value = String(tag || '').trim()
+    if (!value) continue
+    const key = value.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    list.push(value)
+  }
+  const freq = (context && context.freq) || {}
+  const kept = list.filter((tag) => {
+    if (list.some((other) => other !== tag && other.length > tag.length && other.includes(tag))) return false
+    const cjk = /^[\u4e00-\u9fa5]+$/.test(tag)
+    if (!cjk) return true
+    // 函数词开头的四字窗口基本都是从正文里切出来的碎片。
+    if (tag.length >= 3 && '的是会在和与被把让对从给就也都还要这那并或而其才只不没有用'.includes(tag[0])) return false
+    // 五个字以上、全库只出现一次的词，多半是一句话的残片，不是标签。
+    if (tag.length >= 5 && freq[tag] === 1) return false
+    return true
+  })
+  return kept.slice(0, 6)
+}
+
+function tidyTitleFrom(content, fallback) {
+  const flat = String(content || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#*_`>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const first = flat.split(/(?<=[。！？；])/)[0] || flat
+  let title = first.replace(/^[0-9]+[.、)]\s*/, '').trim()
+  if (title.length > 32) {
+    const cut = Math.max(title.lastIndexOf('，', 30), title.lastIndexOf('、', 30))
+    title = cut > 12 ? title.slice(0, cut) : title.slice(0, 30)
+  }
+  return title || fallback
+}
+
+function pickCollectionFor(entry, collections) {
+  const haystack = String(entry.title || '') + ' ' + String(entry.content || '')
+  let best = null
+  let bestScore = 0
+  for (const collection of collections || []) {
+    const name = String(collection.name || '')
+    if (name.length < 2) continue
+    const parts = name.split(/[·\s]+/).filter((part) => part.length >= 2)
+    let score = 0
+    for (const part of parts) if (haystack.includes(part)) score += part.length
+    if (score > bestScore) {
+      bestScore = score
+      best = collection
+    }
+  }
+  return bestScore >= 2 ? best : null
+}
+
+function tidyFull(state, input) {
+  const dryRun = !input || input.dryRun !== false
+  const plan = { fragments: [], tags: [], briefs: [], titles: [], collections: [], merges: [] }
+  const visible = state.entries.filter((entry) => entry.status !== 'archived')
+  for (const entry of state.entries) {
+    if (entry.status !== 'archived' && entry.status !== 'deprecated') continue
+    const numbered = /^\s*(?:[0-9]+[.、)]|[一二三四五六七八九十]+、)/.test(entry.title || '')
+    const thin = String(entry.content || '').length < 160
+    if (numbered && thin) plan.fragments.push({ id: entry.id, title: entry.title })
+  }
+  const tagFreq = {}
+  for (const entry of state.entries) {
+    for (const tag of entry.tags || []) tagFreq[tag] = (tagFreq[tag] || 0) + 1
+  }
+  for (const entry of visible) {
+    const next = tidyTagList(entry.tags, { freq: tagFreq })
+    if (next.join('|') !== (entry.tags || []).join('|')) {
+      plan.tags.push({ id: entry.id, title: entry.title, from: entry.tags || [], to: next })
+    }
+  }
+  for (const entry of visible) {
+    if (entry.brief && !/…\s*$/.test(entry.brief)) continue
+    const next = deriveBrief(entry.content, entry.title)
+    if (next && next !== entry.brief) plan.briefs.push({ id: entry.id, title: entry.title, to: next })
+  }
+  for (const entry of visible) {
+    if (!/…\s*$/.test(entry.title || '')) continue
+    const next = tidyTitleFrom(entry.content, entry.title)
+    if (next && next !== entry.title) plan.titles.push({ id: entry.id, title: entry.title, to: next })
+  }
+  const inCollection = new Set()
+  for (const collection of state.collections) {
+    for (const id of collection.memberIds || []) inCollection.add(id)
+  }
+  for (const entry of state.entries) {
+    if (entry.status !== 'active' || inCollection.has(entry.id)) continue
+    const target = pickCollectionFor(entry, state.collections)
+    if (target) plan.collections.push({ id: entry.id, title: entry.title, collectionId: target.id, collectionName: target.name })
+  }
+  const duplicates = tidyDuplicatePairs(state).slice().sort((left, right) => right.score - left.score)
+  const taken = new Set()
+  for (const pair of duplicates) {
+    if (pair.score < 14) continue
+    const left = findEntry(state, pair.a.id)
+    const right = findEntry(state, pair.b.id)
+    if (!left || !right) continue
+    if (left.status === 'archived' || right.status === 'archived') continue
+    if (left.protectionLevel === 'protected' || right.protectionLevel === 'protected') continue
+    if (taken.has(left.id) || taken.has(right.id)) continue
+    const keep = (left.createdAt || '') <= (right.createdAt || '') ? left : right
+    const drop = keep === left ? right : left
+    taken.add(keep.id)
+    taken.add(drop.id)
+    plan.merges.push({ targetId: keep.id, targetTitle: keep.title, removedId: drop.id, removedTitle: drop.title, score: pair.score })
+  }
+  const counts = {
+    fragments: plan.fragments.length,
+    tags: plan.tags.length,
+    briefs: plan.briefs.length,
+    titles: plan.titles.length,
+    collections: plan.collections.length,
+    merges: plan.merges.length
+  }
+  if (dryRun) return { kind: 'tidy-full', dryRun: true, plan, counts }
+  const applied = { fragments: 0, tags: 0, briefs: 0, titles: 0, collections: 0, merges: 0 }
+  const now = isoNow()
+  for (const item of plan.fragments) {
+    try {
+      deleteEntry(state, item.id)
+      applied.fragments += 1
+    } catch (error) {
+      // 单条删不掉不该让整次整理失败
+    }
+  }
+  for (const item of plan.tags) {
+    const entry = findEntry(state, item.id)
+    if (!entry) continue
+    entry.tags = item.to
+    entry.updatedAt = now
+    applied.tags += 1
+  }
+  for (const item of plan.briefs) {
+    const entry = findEntry(state, item.id)
+    if (!entry) continue
+    entry.brief = cleanLine(item.to, BRIEF_LIMIT)
+    entry.updatedAt = now
+    applied.briefs += 1
+  }
+  for (const item of plan.titles) {
+    const entry = findEntry(state, item.id)
+    if (!entry) continue
+    entry.title = cleanLine(item.to, LIMITS.title)
+    entry.updatedAt = now
+    applied.titles += 1
+  }
+  for (const item of plan.collections) {
+    const collection = state.collections.find((candidate) => candidate.id === item.collectionId)
+    const entry = findEntry(state, item.id)
+    if (!collection || !entry) continue
+    if (!collection.memberIds.includes(entry.id)) collection.memberIds.push(entry.id)
+    applied.collections += 1
+  }
+  for (const item of plan.merges) {
+    try {
+      mergeMemories(state, { ids: [item.targetId, item.removedId], targetId: item.targetId })
+      applied.merges += 1
+    } catch (error) {
+      // 合并失败留给人工
+    }
+  }
+  return { kind: 'tidy-full', dryRun: false, applied, counts }
 }
 
 function tidyReport(state) {
@@ -5780,6 +5979,7 @@ function writeParameters() {
           'memory-recall',
           'memory-tidy',
           'tidy-apply',
+          'tidy-full',
           'collection-restore',
           'relation-create',
           'relation-update',
@@ -5809,7 +6009,7 @@ function writeParameters() {
           'import'
         ],
         description:
-          'entry-save 新建或更新记忆（带 id 即更新，正文变化会记版本）；新建时正文会先被整理成人话三层（要原样存传 raw: true）；entry-organize 把已有记忆重新整理成三层（传 ids，最多 20 条）；entry-delete 删除记忆；entry-status 改状态；entry-flag 切换收藏或置顶；entry-bulk 批量改状态/项目/收藏/集合；entry-collections 单条记忆增删所属集合（传 add / remove 数组）；entry-protect 设置保护级别（normal / confirmed / protected）；entry-version-restore 回滚到某个历史版本；evidence-add 给记忆补一条来源证据；proposal-decide 接受或拒绝 AI 修改建议（decision: accept / reject）；memory-merge 合并重复记忆；memory-observe 从对话观察沉淀记忆（自动对比、更新或生成建议）；memory-recall 按当前任务检索最该被调用的记忆；memory-tidy 返回整理中心数据；tidy-apply 一键整理（合并高度重复的记忆、确认高置信关系，dryRun 默认 true 只预览）；relation-create 建立带类型的关联；relation-update 改关联；relation-decide 确认或拒绝 AI 建议的关联；collection-save 新建或修改记忆集合；collection-members 增删集合成员；collection-merge / collection-split 合并或拆分集合；entry-restore / collection-restore 恢复刚被删除的记忆或集合（撤销用，保留原 id）；project-save / project-delete 管理项目空间；project-merge 把 sourceIds 里的几个项目并进 targetId（记忆、知识对象、记忆区、视图一起迁走）；project-reorder 调整项目顺序（传 ids 数组）；frame-save / frame-delete 管理关系图上的记忆框（框住一组记忆，方便阅读）；layout-save 保存关系图的手动布局（positions: {记忆id: {x, y}}）；layout-clear 清空手动布局；import 导入外部 JSON（mode: merge / replace）；node-save 新建或更新知识对象（nodeType: project/system/subsystem/concept/workflow/preference/principle/method）；node-delete 归档或删除知识对象（mode: hard 才真删）；node-archive / node-restore；node-merge 合并重复对象（targetId 保留、sourceId 并入）；node-link-memory / node-unlink-memory 关联或解除关联记忆。'
+          'entry-save 新建或更新记忆（带 id 即更新，正文变化会记版本）；新建时正文会先被整理成人话三层（要原样存传 raw: true）；entry-organize 把已有记忆重新整理成三层（传 ids，最多 20 条）；entry-delete 删除记忆；entry-status 改状态；entry-flag 切换收藏或置顶；entry-bulk 批量改状态/项目/收藏/集合；entry-collections 单条记忆增删所属集合（传 add / remove 数组）；entry-protect 设置保护级别（normal / confirmed / protected）；entry-version-restore 回滚到某个历史版本；evidence-add 给记忆补一条来源证据；proposal-decide 接受或拒绝 AI 修改建议（decision: accept / reject）；memory-merge 合并重复记忆；memory-observe 从对话观察沉淀记忆（自动对比、更新或生成建议）；memory-recall 按当前任务检索最该被调用的记忆；memory-tidy 返回整理中心数据；tidy-apply 一键整理（合并高度重复的记忆、确认高置信关系，dryRun 默认 true 只预览）；tidy-full 全库整理（删归档碎片、洗标签、补一句话、改切片标题、按集合归位、合并高重复；dryRun 默认 true 只预览）；relation-create 建立带类型的关联；relation-update 改关联；relation-decide 确认或拒绝 AI 建议的关联；collection-save 新建或修改记忆集合；collection-members 增删集合成员；collection-merge / collection-split 合并或拆分集合；entry-restore / collection-restore 恢复刚被删除的记忆或集合（撤销用，保留原 id）；project-save / project-delete 管理项目空间；project-merge 把 sourceIds 里的几个项目并进 targetId（记忆、知识对象、记忆区、视图一起迁走）；project-reorder 调整项目顺序（传 ids 数组）；frame-save / frame-delete 管理关系图上的记忆框（框住一组记忆，方便阅读）；layout-save 保存关系图的手动布局（positions: {记忆id: {x, y}}）；layout-clear 清空手动布局；import 导入外部 JSON（mode: merge / replace）；node-save 新建或更新知识对象（nodeType: project/system/subsystem/concept/workflow/preference/principle/method）；node-delete 归档或删除知识对象（mode: hard 才真删）；node-archive / node-restore；node-merge 合并重复对象（targetId 保留、sourceId 并入）；node-link-memory / node-unlink-memory 关联或解除关联记忆。'
       },
       id: { type: 'string', description: '记忆 / 集合 / 关联 / 项目的 id（更新时必填）' },
       title: { type: 'string', description: '记忆标题，一句话说清是什么' },
@@ -6022,6 +6222,8 @@ function applyAction(state, input) {
     }
     case 'tidy-apply':
       return tidyApply(state, input)
+    case 'tidy-full':
+      return tidyFull(state, input)
     case 'memory-tidy':
       return tidyReport(state)
     case 'node-save':
@@ -6807,7 +7009,7 @@ export function apply(ctx) {
     'evidence-add', 'proposal-decide', 'memory-merge',
     'relation-create', 'relation-update', 'relation-decide', 'relation-delete',
     'collection-save', 'collection-delete', 'collection-members',
-    'collection-merge', 'collection-split', 'collection-restore', 'tidy-apply',
+    'collection-merge', 'collection-split', 'collection-restore', 'tidy-apply', 'tidy-full',
     'project-save', 'project-delete', 'project-merge', 'project-reorder',
     'frame-save', 'frame-delete', 'frame-sync',
     'node-save', 'node-delete', 'node-archive', 'node-restore', 'node-merge',
@@ -7253,6 +7455,15 @@ export function apply(ctx) {
       const requestOrigin = req.headers.origin
       if (requestOrigin !== undefined && !isLoopbackOrigin(requestOrigin)) {
         return sendJson(res, 403, { ok: false, error: { code: 'forbidden-origin', message: '只允许来自本机 DSH 页面的请求' } })
+      }
+      // 宿主准入层缺失时（老 DSH）只认本机页面：写请求必须带 Origin。
+      // 不带 Origin 的写入只可能来自本机脚本，插件不该给这条路留后门。
+      const hostAdmission = Boolean(connection && typeof connection.requestRejection === 'function')
+      if (!hostAdmission && req.method !== 'GET' && req.method !== 'HEAD' && requestOrigin === undefined) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: { code: 'forbidden-origin', message: '写操作必须来自本机 DSH 页面（宿主未提供准入层）' }
+        })
       }
       const url = new URL(req.url || '/', 'http://localhost')
       if (url.pathname !== ROUTE_PATH + '/api' && !url.pathname.startsWith(ROUTE_PATH + '/api/')) {
@@ -7754,7 +7965,7 @@ export function apply(ctx) {
     '你在维护一个游戏策划的长期记忆库。给你「库里已有的记忆索引」和「刚结束的这一轮对话」，判断这一轮有没有值得长期保存的东西。',
     '',
     '只输出一个 JSON 对象，不要解释，不要代码块围栏。字段：',
-    '{"action":"skip"|"create"|"update","targetId":"要更新的记忆 id（action=update 时必填，取自索引）","title":"一句话标题","type":"decision|rule|assumption|question|proposal|reference|metric|retro|process|habit|convention|context|task","content":"压缩后的正文：先结论后依据，最多 4 句或 4 条要点，保留数字与条件，不超过 240 字","reason":"一句话说明判断理由"}',
+    '{"action":"skip"|"create"|"update","targetId":"要更新的记忆 id（action=update 时必填，取自索引）","title":"一句话标题","type":"decision|rule|assumption|question|proposal|reference|metric|retro|process|habit|convention|context|task","brief":"一句话结论，不超过 60 字，先说定了什么","content":"压缩后的正文：先结论后依据，最多 4 句或 4 条要点，保留数字与条件，不超过 240 字","deep":"最深一层：什么时候用、为什么、怎么执行、有哪些坑；没有就留空","reason":"一句话说明判断理由"}',
     '',
     '判断标准：',
     '- skip：寒暄、过程汇报、工具日志、只在这一轮成立的临时状态、索引里已经表达过的内容。',
@@ -7821,6 +8032,8 @@ export function apply(ctx) {
       title: cleanLine(data.title, LIMITS.title),
       type: cleanLine(data.type, 32),
       content: cleanMemoryProse(data.content),
+      brief: cleanLine(data.brief, BRIEF_LIMIT),
+      deep: cleanText(data.deep, LIMITS.deep),
       reason: cleanText(data.reason, 240)
     }
   }
@@ -7838,7 +8051,7 @@ export function apply(ctx) {
   }
 
   function triageCreate(current, decision, conversationId) {
-    const text = decision.content
+    const text = cleanMemoryProse(decision.content) || ''
     if (!text) return null
     const seed = suggestEntry({ text: text, title: decision.title, projectId: '' }, current)
     const type = ENTRY_TYPES.includes(decision.type) ? decision.type : seed.type
@@ -7847,6 +8060,8 @@ export function apply(ctx) {
       {
         title: decision.title || seed.title,
         content: text,
+        brief: decision.brief || '',
+        deep: decision.deep || '',
         type: type,
         domains: seed.domains,
         tags: seed.tags,
@@ -7898,6 +8113,60 @@ export function apply(ctx) {
     touchEntry(entry, '自动观察：按这一轮对话更新')
     return { title: entry.title, changed: true }
   }
+  // 沉淀前的三道闸：值不值得记、是不是同一件事、结论够不够硬。
+  function bigramBag(value) {
+    const text = String(value || '').toLowerCase().replace(/[\s，。；：、（）()「」“”"'·\-—_/*`]/g, '')
+    const bag = new Set()
+    for (let index = 0; index + 1 < text.length; index += 1) bag.add(text.slice(index, index + 2))
+    return bag
+  }
+
+  function jaccardOf(left, right) {
+    if (!left.size || !right.size) return 0
+    let shared = 0
+    for (const item of left) if (right.has(item)) shared += 1
+    return shared / (left.size + right.size - shared)
+  }
+
+  // 标题四成相像就当同一件事：宁可并进老的，也不另起一条。
+  function similarEntryFor(current, decision) {
+    const title = String(decision.title || '')
+    if (title.trim().length < 4) return null
+    const bag = bigramBag(title)
+    let best = null
+    let bestScore = 0
+    for (const entry of current.entries) {
+      if (entry.status === 'archived' || entry.status === 'deprecated') continue
+      const score = jaccardOf(bag, bigramBag(entry.title))
+      if (score > bestScore) {
+        bestScore = score
+        best = entry
+      }
+    }
+    return bestScore >= 0.4 ? best : null
+  }
+
+  // 只有结论、数字、代码标识、专有名词撑腰的才配占一条记忆位。
+  function strongEnoughToRemember(decision) {
+    const text = String(decision.content || '').trim()
+    if (text.length < 40) return false
+    const hasNumber = /[0-9]/.test(text)
+    const hasCode = /`[^`]+`|[A-Za-z]{3,}[_.][A-Za-z0-9_]/.test(text)
+    const hasProperNoun = /[A-Z][A-Za-z]{2,}/.test(text)
+    return hasNumber || hasCode || hasProperNoun || text.length >= 120
+  }
+
+  function triageAttachEvidence(current, entry, decision, conversationId) {
+    if (!entry) return null
+    addEvidence(entry, {
+      content: decision.content || decision.reason,
+      sourceConversation: conversationId,
+      confidence: 0.6
+    })
+    touchEntry(entry, '自动观察：和已有记忆是同一件事，只补证据、不另起一条')
+    return { title: entry.title, changed: false, mergedInto: true, relations: 0 }
+  }
+
   async function autoObserveTurn(slot) {
     if (!autoObserve || !slot || slot.running) return
     if (slot.chars < AUTO_OBSERVE_MIN_CHARS) return
@@ -7927,10 +8196,25 @@ export function apply(ctx) {
         return
       }
       if (decision && decision.action === 'create') {
-        const outcome = await persist((current) => triageCreate(current, decision, conversationId))
+        if (!strongEnoughToRemember(decision)) {
+          slot.lastAt = Date.now()
+          console.log('[design-memory] 自动观察：这一轮跳过（结论太薄，先不记）')
+          return
+        }
+        // 落库前按「一句话 / 详情 / 最深」三层写：三层都在同一轮判断里拿到，
+        // 不额外再调一次模型，避免同一段话被洗两遍。
+        const outcome = await persist((current) => {
+          const similar = similarEntryFor(current, decision)
+          if (similar) return triageAttachEvidence(current, similar, decision, conversationId)
+          return triageCreate(current, decision, conversationId)
+        })
         slot.lastAt = Date.now()
         if (outcome) {
-          console.log('[design-memory] 自动观察：新建候选「' + outcome.title + '」，连了 ' + outcome.relations + ' 条关系')
+          console.log(
+            '[design-memory] 自动观察：' +
+              (outcome.mergedInto ? '并入「' + outcome.title + '」' : '新建候选「' + outcome.title + '」') +
+              (outcome.relations ? '，连了 ' + outcome.relations + ' 条关系' : '')
+          )
         }
         return
       }

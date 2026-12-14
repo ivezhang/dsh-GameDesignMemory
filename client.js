@@ -779,6 +779,11 @@ window.__ModuleLoader__.load({
       'tidy.autoPreview': '将合并 {merges} 条重复记忆，确认 {relations} 条关系。',
       'tidy.autoNothing': '目前没有可以自动处理的项，剩下的建议需要你自己判断。',
       'tidy.autoDone': '整理完成：合并 {merges} 条重复记忆，确认 {relations} 条关系。',
+      'tidy.full': '全库整理',
+      'tidy.fullHint': '洗标签、补一句话、改切片标题、删归档碎片、按集合归位、合并高重复；先预览再执行，可撤销。',
+      'tidy.fullPreview': '将删 {fragments} 条归档碎片、洗 {tags} 条标签、补 {briefs} 条一句话、改 {titles} 条标题、归集 {collections} 条、合并 {merges} 条重复。',
+      'tidy.fullNothing': '库已经挺干净了，没有可自动处理的项。',
+      'tidy.fullDone': '全库整理完成：碎片 {fragments}、标签 {tags}、一句话 {briefs}、标题 {titles}、归集 {collections}、合并 {merges}。',
       'tidy.more': '还有 {n} 条没显示',
       'tidy.stillValid': '仍有效',
       'tidy.outdated': '已过时',
@@ -1511,6 +1516,11 @@ window.__ModuleLoader__.load({
       'tidy.autoPreview': 'This merges {merges} duplicate memories and confirms {relations} relations.',
       'tidy.autoNothing': 'Nothing can be tidied automatically — the remaining items need your call.',
       'tidy.autoDone': 'Tidied: merged {merges} duplicates and confirmed {relations} relations.',
+      'tidy.full': 'Full tidy',
+      'tidy.fullHint': 'Cleans tags, rewrites one-liners, fixes clipped titles, removes archived fragments, files memories into collections and merges duplicates. Preview first; undoable.',
+      'tidy.fullPreview': 'This will remove {fragments} archived fragments, clean {tags} tag sets, rewrite {briefs} one-liners, fix {titles} titles, file {collections} memories into collections and merge {merges} duplicates.',
+      'tidy.fullNothing': 'The library is already tidy — nothing to do automatically.',
+      'tidy.fullDone': 'Full tidy done: {fragments} fragments, {tags} tag sets, {briefs} one-liners, {titles} titles, {collections} filed, {merges} merged.',
       'tidy.more': '{n} more not shown',
       'tidy.stillValid': 'Still valid',
       'tidy.outdated': 'Outdated',
@@ -11318,6 +11328,18 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             'button',
             {
               type: 'button',
+              className: 'zw-btn zw-btnSm',
+              title: t('tidy.fullHint'),
+              disabled: props.busy,
+              onClick: props.onTidyFull
+            },
+            h(Icon, { name: 'brush', size: 12 }),
+            t('tidy.full')
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
               className: 'zw-btn zw-btnSm zw-btnGhost',
               disabled: props.busy,
               onClick: props.onRefresh
@@ -14207,6 +14229,47 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
         [loadTidy, mutate, notify, t]
       )
 
+      // 全库整理：比「一键整理」动的东西多，同样先预览、可撤销。
+      const previewTidyFull = useCallback(async () => {
+        if (busy) return
+        setBusy('tidy-full')
+        try {
+          const body = await mutateState({ action: 'tidy-full', dryRun: true })
+          const result = (body && (body.result || body.report)) || body || {}
+          const plan = (result && result.plan) || {}
+          const counts = (result && result.counts) || {}
+          const total = Object.keys(counts).reduce((sum, key) => sum + (Number(counts[key]) || 0), 0)
+          if (!total) {
+            notify(t('tidy.fullNothing'), 'ok')
+            return
+          }
+          setModal({ type: 'tidyFull', plan: { counts: counts, items: plan } })
+        } catch (err) {
+          notify(isOfflineError(err) ? t('error.offline') : errorText(err, t('error.write')), 'error')
+        } finally {
+          setBusy('')
+        }
+      }, [busy, mutateState, notify, t])
+
+      const applyTidyFull = useCallback(async () => {
+        setModal(null)
+        const result = await mutate({ action: 'tidy-full', dryRun: false }, '')
+        if (!result) return
+        const applied = (result.result && result.result.applied) || result.applied || {}
+        notify(
+          t('tidy.fullDone', {
+            fragments: applied.fragments || 0,
+            tags: applied.tags || 0,
+            briefs: applied.briefs || 0,
+            titles: applied.titles || 0,
+            collections: applied.collections || 0,
+            merges: applied.merges || 0
+          }),
+          'ok'
+        )
+        loadTidy(true)
+      }, [loadTidy, mutate, notify, t])
+
       // 进页面时拉一次报告。拉失败不要反复重试：每个页面只自动发一次，之后靠刷新按钮。
       useEffect(() => {
         tidyAsked.current = false
@@ -15520,6 +15583,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
             busy: tidyBusy,
             onRefresh: loadTidy,
             onAutoTidy: previewAutoTidy,
+            onTidyFull: previewTidyFull,
             onOpen: openEntry,
             onMerge: mergeEntries
           })
@@ -16406,6 +16470,39 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
                 ),
                 h('p', { className: 'zw-autoTidyHint' }, t('tidy.autoHint'))
               ))
+          : null,
+        modal && modal.type === 'tidyFull'
+          ? h(
+              Modal,
+              {
+                title: t('tidy.full'),
+                icon: 'sparkles',
+                onClose: () => setModal(null),
+                footer: h(
+                  'div',
+                  { className: 'zw-modalFoot' },
+                  h('button', { type: 'button', className: 'zw-btn zw-btnGhost', onClick: () => setModal(null) }, t('action.cancel')),
+                  h('button', { type: 'button', className: 'zw-btn zw-btnPrimary', onClick: applyTidyFull }, t('action.run'))
+                )
+              },
+              h(
+                'div',
+                { className: 'zw-autoTidy' },
+                h(
+                  'p',
+                  { className: 'zw-autoTidyLead' },
+                  t('tidy.fullPreview', {
+                    fragments: (modal.plan.counts.fragments || 0),
+                    tags: (modal.plan.counts.tags || 0),
+                    briefs: (modal.plan.counts.briefs || 0),
+                    titles: (modal.plan.counts.titles || 0),
+                    collections: (modal.plan.counts.collections || 0),
+                    merges: (modal.plan.counts.merges || 0)
+                  })
+                ),
+                h('p', { className: 'zw-autoTidyHint' }, t('tidy.fullHint'))
+              )
+            )
           : null,
         modal && modal.type === 'autoGroups'
           ? h(AutoGroupsDialog, {

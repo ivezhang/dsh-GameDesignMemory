@@ -3034,6 +3034,67 @@ async function runKnowledgeSuite() {
     ok(after.entries.some((entry) => entry.id === guarded.entry.id), 'the protected memory is still there')
   })
 
+  await test('tag suggestions reuse real terms and never slice fragments', async () => {
+    const body = await postOk(
+      {
+        action: 'suggest.entry',
+        title: '战令：道具映射',
+        content: '10003016 才是其豪华档（T311）；战令道具映射到 levelPrice，配置表改动走 gen.bat。战令道具映射要同步客户端。'
+      },
+      'suggest tags'
+    )
+    const tags = (body.suggestion || {}).tags || []
+    ok(!tags.includes('才是其豪') && !tags.includes('是其豪华'), 'no sliding-window fragments in suggested tags')
+    ok(tags.includes('战令'), 'a real term from the title becomes a tag')
+  })
+
+  await test('full tidy cleans tags, one-liners, fragments and files memories', async () => {
+    const collection = (await postOk({ action: 'collection-save', name: '全库整理测试集' }, 'tidy-full collection')).collection
+    const messy = (
+      await postOk(
+        {
+          action: 'entry-save',
+          title: '全库整理测试集：标签与一句话',
+          brief: '这是一句会被截断的话…',
+          content: '全库整理测试集 的正文：先结论后依据。10003016 才是其豪华档，配置表 T311。',
+          status: 'active',
+          tags: ['的普通档', '才是其豪', '战令', '配置表', '配置']
+        },
+        'tidy-full messy entry'
+      )
+    ).entry
+    const fragment = (
+      await postOk(
+        {
+          action: 'entry-save',
+          title: '4. 仓库片段标题…',
+          content: '4. 仓库片段，很短。',
+          status: 'archived'
+        },
+        'tidy-full fragment'
+      )
+    ).entry
+    const preview = await postOk({ action: 'tidy-full', dryRun: true }, 'tidy-full preview')
+    ok(preview.dryRun === true, 'tidy-full previews by default')
+    const counts = preview.counts || {}
+    ok(counts.fragments >= 1, 'tidy-full plans to remove archived fragments')
+    ok(counts.tags >= 1, 'tidy-full plans to clean tag fragments')
+    ok(counts.briefs >= 1, 'tidy-full plans to rewrite clipped one-liners')
+    const before = await getBody()
+    ok(before.entries.some((entry) => entry.id === fragment.id), 'preview changes nothing')
+    const applied = await postOk({ action: 'tidy-full', dryRun: false }, 'tidy-full run')
+    ok((applied.applied || {}).fragments >= 1, 'tidy-full reports removed fragments')
+    const after = await getBody()
+    const cleaned = after.entries.find((entry) => entry.id === messy.id)
+    ok(cleaned, 'the messy memory survives')
+    ok(!cleaned.tags.includes('的普通档') && !cleaned.tags.includes('才是其豪'), 'fragment tags are gone')
+    ok(cleaned.tags.includes('战令'), 'real tags are kept')
+    ok(!/…$/.test(cleaned.brief || ''), 'the clipped one-liner is rewritten')
+    ok(!after.entries.some((entry) => entry.id === fragment.id), 'the archived fragment is removed')
+    const filed = after.collections.find((item) => item.id === collection.id)
+    ok(filed && filed.memberIds.includes(messy.id), 'the unfiled active memory is put into the matching collection')
+  })
+
   await test('undo restores a deleted entry and rolls back the create', async () => {
     const before = (await getBody()).entries.length
     const created = await postOk({ action: 'entry-save', title: '撤销测试记忆', content: '这条用来验证撤销能整条恢复。' }, 'undo create')

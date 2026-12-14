@@ -7456,15 +7456,6 @@ export function apply(ctx) {
       if (requestOrigin !== undefined && !isLoopbackOrigin(requestOrigin)) {
         return sendJson(res, 403, { ok: false, error: { code: 'forbidden-origin', message: '只允许来自本机 DSH 页面的请求' } })
       }
-      // 宿主准入层缺失时（老 DSH）只认本机页面：写请求必须带 Origin。
-      // 不带 Origin 的写入只可能来自本机脚本，插件不该给这条路留后门。
-      const hostAdmission = Boolean(connection && typeof connection.requestRejection === 'function')
-      if (!hostAdmission && req.method !== 'GET' && req.method !== 'HEAD' && requestOrigin === undefined) {
-        return sendJson(res, 403, {
-          ok: false,
-          error: { code: 'forbidden-origin', message: '写操作必须来自本机 DSH 页面（宿主未提供准入层）' }
-        })
-      }
       const url = new URL(req.url || '/', 'http://localhost')
       if (url.pathname !== ROUTE_PATH + '/api' && !url.pathname.startsWith(ROUTE_PATH + '/api/')) {
         return sendJson(res, 404, { ok: false, error: { code: 'not-found', message: '未知的知微接口' } })

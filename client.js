@@ -298,7 +298,9 @@ window.__ModuleLoader__.load({
       'filter.clearAll': '清除筛选',
 
       'detail.created': '创建于',
-      'detail.content': '正文',
+      'detail.brief': '一句话',
+      'detail.content': '详情',
+      'detail.deep': '最深',
       'detail.tags': '标签',
       'detail.facts': '关键数值',
       'detail.collections': '所属集合',
@@ -312,8 +314,16 @@ window.__ModuleLoader__.load({
 
       'editor.title': '标题',
       'editor.titlePlaceholder': '一句话说清这条记忆',
-      'editor.content': '正文',
-      'editor.contentPlaceholder': '细节、依据、边界条件…支持 - 列表和 ### 小标题',
+      'editor.brief': '一句话',
+      'editor.briefPlaceholder': '一句话说清结论，60 字以内',
+      'editor.briefHint': '召回和列表只显示这一句；留空会自动整理',
+      'editor.content': '详情',
+      'editor.contentPlaceholder': '说清这是什么、边界在哪、为什么这么定，2-4 句',
+      'editor.deep': '最深',
+      'editor.deepPlaceholder': '什么时候用、怎么执行、参数和坑…没有可以留空',
+      'editor.deepHint': '只在要看执行细节时展开',
+      'editor.organize': 'AI 整理成三层',
+      'editor.organizing': '整理中…',
       'editor.type': '类型',
       'editor.status': '状态',
       'editor.domains': '业务领域',
@@ -444,7 +454,7 @@ window.__ModuleLoader__.load({
       'editor.newTitle': '新建记忆',
       'editor.editTitle': '编辑记忆',
       'editor.needContent': '正文不能为空',
-      'editor.contentHint': '写清背景、结论和具体数字，Markdown 可用。',
+      'editor.contentHint': '第二层：说清是什么、边界和为什么；参数与步骤放「最深」。',
       'editor.factsHint': '每行一条「名称=值」，例如 随机皮肤放大器=20',
       'editor.collections': '所属集合',
       'editor.collectionsHint': '一条记忆可以同时属于多个集合。',
@@ -1020,7 +1030,9 @@ window.__ModuleLoader__.load({
       'filter.clearAll': 'Clear filters',
 
       'detail.created': 'Created',
-      'detail.content': 'Content',
+      'detail.brief': 'One line',
+      'detail.content': 'Details',
+      'detail.deep': 'Deepest',
       'detail.tags': 'Tags',
       'detail.facts': 'Key numbers',
       'detail.collections': 'Collections',
@@ -1034,8 +1046,16 @@ window.__ModuleLoader__.load({
 
       'editor.title': 'Title',
       'editor.titlePlaceholder': 'One line that captures it',
-      'editor.content': 'Content',
-      'editor.contentPlaceholder': 'Details, evidence, boundaries… supports - lists and ### headings',
+      'editor.brief': 'One line',
+      'editor.briefPlaceholder': 'The conclusion in one sentence, under 60 characters',
+      'editor.briefHint': 'Recall and lists show only this line; leave empty to auto-organize',
+      'editor.content': 'Details',
+      'editor.contentPlaceholder': 'What it is, where it applies, why it is this way — 2-4 sentences',
+      'editor.deep': 'Deepest',
+      'editor.deepPlaceholder': 'When to use it, how to run it, parameters and pitfalls… can stay empty',
+      'editor.deepHint': 'Only expanded when the execution detail is needed',
+      'editor.organize': 'Organize into three layers',
+      'editor.organizing': 'Organizing…',
       'editor.type': 'Type',
       'editor.status': 'Status',
       'editor.domains': 'Domains',
@@ -1166,7 +1186,7 @@ window.__ModuleLoader__.load({
       'editor.newTitle': 'New memory',
       'editor.editTitle': 'Edit memory',
       'editor.needContent': 'Content cannot be empty',
-      'editor.contentHint': 'Context, decision and the actual numbers — Markdown works.',
+      'editor.contentHint': 'Layer 2: what it is, boundaries, rationale. Steps and parameters go in Deepest.',
       'editor.factsHint': 'One “name=value” per line, e.g. Random skin amplifier=20',
       'editor.collections': 'Collections',
       'editor.collectionsHint': 'A memory can belong to several collections.',
@@ -2063,6 +2083,18 @@ window.__ModuleLoader__.load({
     .zw-blockHint { font-size: 10.5px; color: var(--zw-text-3); }
 
     .zw-prose { font-size: 12.5px; line-height: 1.7; color: var(--zw-text); display: flex; flex-direction: column; gap: 7px; }
+    .zw-brief {
+      font-size: 13px;
+      line-height: 1.65;
+      font-weight: 600;
+      color: var(--zw-text);
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--zw-bg-sunken);
+      border-left: 2px solid var(--zw-accent, #6b7cff);
+    }
+    .zw-organizeBar { display: flex; justify-content: flex-end; margin: -2px 0 2px; }
+    .zw-textareaTall { min-height: 132px; }
     .zw-proseH { font-size: 12.5px; font-weight: 650; margin: 4px 0 0; }
     .zw-proseP { margin: 0; white-space: pre-wrap; word-break: break-word; }
     .zw-proseUl { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 3px; }
@@ -4795,8 +4827,8 @@ window.__ModuleLoader__.load({
             ),
             h('span', { className: statusTone(entry.status) }, labelOf(t, meta.statuses, entry.status, 'status'))
           ),
-          entry.summary
-            ? h('div', { className: 'zw-rowSummary' }, entry.summary)
+          entry.brief || entry.summary
+            ? h('div', { className: 'zw-rowSummary' }, entry.brief || entry.summary)
             : entry.content
               ? h('div', { className: 'zw-rowSummary' }, truncate(entry.content.replace(/\n+/g, ' '), 160))
               : null,
@@ -4889,7 +4921,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'zw-cardSummary' },
-          entry.summary || truncate(String(entry.content || '').replace(/\n+/g, ' '), 120)
+          entry.brief || entry.summary || truncate(String(entry.content || '').replace(/\n+/g, ' '), 120)
         ),
         h(
           'div',
@@ -6316,6 +6348,18 @@ window.__ModuleLoader__.load({
                     )
                   )
                 : null,
+              entry.brief
+                ? h(
+                    'div',
+                    { className: 'zw-block' },
+                    h(
+                      'div',
+                      { className: 'zw-blockHead' },
+                      h('span', { className: 'zw-blockTitle' }, t('detail.brief'))
+                    ),
+                    h('div', { className: 'zw-brief' }, entry.brief)
+                  )
+                : null,
               h(
                 'div',
                 { className: 'zw-block' },
@@ -6326,6 +6370,18 @@ window.__ModuleLoader__.load({
                 ),
                 h('div', { className: 'zw-prose' }, renderProse(entry.content))
               ),
+              entry.deep
+                ? h(
+                    'div',
+                    { className: 'zw-block' },
+                    h(
+                      'div',
+                      { className: 'zw-blockHead' },
+                      h('span', { className: 'zw-blockTitle' }, t('detail.deep'))
+                    ),
+                    h('div', { className: 'zw-prose' }, renderProse(entry.deep))
+                  )
+                : null,
               entry.facts.length
                 ? h(
                     'div',
@@ -6632,7 +6688,9 @@ window.__ModuleLoader__.load({
       const source = props.entry
       const [draft, setDraft] = useState(() => ({
         title: source ? source.title : '',
+        brief: source ? source.brief || '' : '',
         content: source ? source.content : '',
+        deep: source ? source.deep || '' : '',
         type: source ? source.type : 'decision',
         status: source ? source.status : 'active',
         projectId: source ? source.projectId : props.defaultProjectId,
@@ -6647,6 +6705,36 @@ window.__ModuleLoader__.load({
       }))
       const [tagInput, setTagInput] = useState('')
       const [error, setError] = useState('')
+      const [organizing, setOrganizing] = useState(false)
+
+      // 有模型就让模型把人话整理成三层；没模型时服务端会退回本地启发式，这里只管调用。
+      const runOrganize = async () => {
+        if (organizing) return
+        if (!draft.content.trim()) {
+          setError(t('editor.needContent'))
+          return
+        }
+        setOrganizing(true)
+        setError('')
+        try {
+          const payload = await request(API, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'entry.organize', title: draft.title, content: draft.content })
+          })
+          const organized = (payload && payload.organized) || {}
+          setDraft((prev) =>
+            Object.assign({}, prev, {
+              brief: organized.brief || prev.brief,
+              content: organized.detail || prev.content,
+              deep: organized.deep || prev.deep
+            })
+          )
+        } catch (error) {
+          setError(errorText(error, t))
+        } finally {
+          setOrganizing(false)
+        }
+      }
 
       const patch = (key, value) => setDraft((prev) => Object.assign({}, prev, { [key]: value }))
       const toggleIn = (key, value) =>
@@ -6735,12 +6823,46 @@ window.__ModuleLoader__.load({
           ),
           h(
             Field,
+            { label: t('editor.brief'), hint: t('editor.briefHint') },
+            h('input', {
+              className: 'zw-input',
+              value: draft.brief,
+              placeholder: t('editor.briefPlaceholder'),
+              onChange: (event) => patch('brief', event.target.value)
+            })
+          ),
+          h(
+            Field,
             { label: t('editor.content'), hint: t('editor.contentHint') },
             h('textarea', {
               className: 'zw-textarea',
               value: draft.content,
               placeholder: t('editor.contentPlaceholder'),
               onChange: (event) => patch('content', event.target.value)
+            })
+          ),
+          h(
+            'div',
+            { className: 'zw-organizeBar' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'zw-btn zw-btnSm zw-btnGhost',
+                disabled: organizing,
+                onClick: runOrganize
+              },
+              organizing ? t('editor.organizing') : t('editor.organize')
+            )
+          ),
+          h(
+            Field,
+            { label: t('editor.deep'), hint: t('editor.deepHint') },
+            h('textarea', {
+              className: 'zw-textarea zw-textareaTall',
+              value: draft.deep,
+              placeholder: t('editor.deepPlaceholder'),
+              onChange: (event) => patch('deep', event.target.value)
             })
           ),
           h(
@@ -14726,7 +14848,7 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
           setBusy('quick')
           try {
             const result = await mutateState(
-              Object.assign({ action: 'entry-save', status: 'pending' }, payload)
+              Object.assign({ action: 'entry-save', status: 'pending', organize: true }, payload)
             )
             applyState(result)
             const created = result.entry
@@ -16474,4 +16596,3 @@ h('span', { className: 'zw-graphCount' }, model.nodes.length + ' / ' + model.edg
     return { inject: ['slots', 'locale'], apply }
   }
 })
-

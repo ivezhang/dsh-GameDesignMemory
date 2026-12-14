@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
-import { mkdir, readFile, writeFile, rename, copyFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, rename, copyFile, appendFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -10,7 +10,7 @@ export const name = 'design-memory'
 export const inject = ['tools']
 
 const ROUTE_PATH = '/design-memory'
-const STORE_VERSION = 6
+const STORE_VERSION = 7
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 
 const ENTRY_TYPES = [
@@ -366,6 +366,8 @@ const LIMITS = {
   title: 160,
   summary: 600,
   body: 40000,
+  brief: 200,
+  deep: 40000,
   source: 400,
   tag: 40,
   tags: 20,
@@ -634,6 +636,36 @@ function deriveSummary(content, fallback) {
   return flat.slice(0, 138) + '…'
 }
 
+// 第一层：一句话。给召回与列表用，必须是人能一口气念完的句子，不要电报体。
+// 正文里常常是「- 结论：XXX」这种列表，先剥掉符号和冒号前的引导词再取第一句。
+const BRIEF_LIMIT = 60
+function deriveBrief(content, fallback) {
+  const flat = String(content || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_`>~|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const first = flat.split(/(?<=[。！？!?；;])/).find((part) => part.trim().length >= 6) || flat
+  const base = String(first || fallback || '')
+    .replace(/^\s*(?:[-•·]\s*)?(?:结论|要点|一句话|核心|定义)\s*[:：]\s*/, '')
+    .replace(/^\s*[-•·]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!base) return cleanLine(fallback, BRIEF_LIMIT)
+  if (base.length <= BRIEF_LIMIT) return base
+  // 截断时尽量停在逗号/顿号上，别把词劈成两半。
+  const head = base.slice(0, BRIEF_LIMIT - 1)
+  const cut = Math.max(
+    head.lastIndexOf('，'),
+    head.lastIndexOf('、'),
+    head.lastIndexOf('；'),
+    head.lastIndexOf('：')
+  )
+  if (cut >= Math.floor(BRIEF_LIMIT * 0.5)) return head.slice(0, cut) + '…'
+  return head + '…'
+}
+
 function normalizeHistory(raw) {
   const source = Array.isArray(raw) ? raw : []
   const history = []
@@ -670,7 +702,9 @@ function normalizeVersion(raw, memoryId, index, now) {
     memoryId,
     version: Number.isFinite(Number(raw.version)) ? Math.max(1, Math.trunc(Number(raw.version))) : index + 1,
     title: cleanLine(raw.title, LIMITS.title),
+    brief: cleanLine(raw.brief, LIMITS.brief),
     content,
+    deep: cleanText(raw.deep, LIMITS.deep),
     changeType: normalizeChangeType(raw.changeType),
     changeReason: cleanText(raw.changeReason || raw.reason, LIMITS.versionNote),
     evidenceIds: Array.isArray(raw.evidenceIds)
@@ -890,6 +924,13 @@ function normalizeEntry(raw, projectIds, now) {
   const body = cleanText(raw.body !== undefined ? raw.body : raw.content, LIMITS.body)
   const title = cleanLine(raw.title, LIMITS.title) || cleanLine(legacySummary, 60) || '未命名记忆'
   const content = body || legacySummary
+  // 三层记忆：brief 一句话（召回默认只给这个）/ content 详情 / deep 最深。
+  // 旧数据没有分层，按「摘要 → 正文第一句」的顺序回填一句话，不凭空造内容。
+  const deep = cleanText(raw.deep !== undefined ? raw.deep : raw.deepDetail, LIMITS.deep)
+  const brief =
+    cleanLine(raw.brief !== undefined ? raw.brief : raw.oneLine, LIMITS.brief) ||
+    (legacySummary && legacySummary.length <= BRIEF_LIMIT ? legacySummary : '') ||
+    deriveBrief(content, title)
   const createdAt = isIsoDate(raw.createdAt) ? raw.createdAt : now
   const updatedAt = isIsoDate(raw.updatedAt) ? raw.updatedAt : createdAt
   const legacy =
@@ -921,7 +962,9 @@ function normalizeEntry(raw, projectIds, now) {
       memoryId: id,
       version: 1,
       title,
+      brief: brief || '',
       content,
+      deep: deep || '',
       changeType: 'create',
       changeReason: '迁移自旧版本数据',
       evidenceIds: [],
@@ -961,7 +1004,9 @@ function normalizeEntry(raw, projectIds, now) {
     id,
     title,
     summary: legacySummary || deriveSummary(content, title),
+    brief,
     content,
+    deep,
     type: normalizeType(raw.type || raw.category),
     domains: normalizeDomains(raw.domains),
     tags: normalizeTags(raw.tags || raw.tag),
@@ -2624,7 +2669,11 @@ function unique(list) {
 }
 
 function memoryText(entry) {
-  return String((entry && (entry.content || entry.summary || entry.title)) || '')
+  if (!entry) return ''
+  // 召回按词面命中打分：一句话与标题都该参与，否则「正文是一句长话」的记忆永远召不回来。
+  return [entry.title, entry.brief, entry.summary, entry.content, entry.deep]
+    .filter((part) => typeof part === 'string' && part.trim())
+    .join('\n')
 }
 
 function tokensForEntry(entry) {
@@ -2674,7 +2723,9 @@ function pushVersion(entry, change) {
     memoryId: entry.id,
     version: entry.versions.length + 1,
     title: change.title !== undefined ? change.title : entry.title,
+    brief: change.brief !== undefined ? cleanLine(change.brief, LIMITS.brief) : entry.brief || '',
     content: change.content !== undefined ? change.content : entry.content,
+    deep: change.deep !== undefined ? cleanText(change.deep, LIMITS.deep) : entry.deep || '',
     changeType: normalizeChangeType(change.changeType),
     changeReason: cleanText(change.changeReason, LIMITS.versionNote),
     evidenceIds: Array.isArray(change.evidenceIds) ? change.evidenceIds : [],
@@ -3331,6 +3382,7 @@ function rankRecall(state, input) {
     kind: 'recall',
     task,
     projectId,
+    level: Math.max(1, Math.min(3, Number(input && input.level) || 1)),
     items: rows.slice(0, limit),
     total: rows.length,
     nodes: nodeHits.slice(0, 6).map((hit) => ({ id: hit.node.id, title: hit.node.title, nodeType: hit.node.nodeType, score: hit.score }))
@@ -3779,6 +3831,8 @@ function saveEntry(store, input) {
   let entry = isUpdate ? mustEntry(store, input.id) : null
   const content = cleanText(input.content !== undefined ? input.content : input.body, LIMITS.body)
   const legacySummary = cleanText(input.summary, LIMITS.summary)
+  const briefInput = cleanLine(input.brief !== undefined ? input.brief : input.oneLine, LIMITS.brief)
+  const deepInput = cleanText(input.deep !== undefined ? input.deep : input.deepDetail, LIMITS.deep)
   const now = isoNow()
   if (!entry) {
     if (!content && !cleanLine(input.title, LIMITS.title)) {
@@ -3789,7 +3843,11 @@ function saveEntry(store, input) {
       id: newEntryId(),
       title: cleanLine(input.title, LIMITS.title) || suggestTitle(content),
       summary: legacySummary || deriveSummary(content, ''),
+      brief:
+        briefInput ||
+        deriveBrief(content, cleanLine(input.title, LIMITS.title) || suggestTitle(content)),
       content,
+      deep: deepInput,
       type: normalizeType(input.type),
       domains: normalizeDomains(input.domains),
       tags: normalizeTags(input.tags),
@@ -3817,7 +3875,9 @@ function saveEntry(store, input) {
     }
     pushVersion(entry, {
       title: entry.title,
+      brief: entry.brief,
       content: entry.content,
+      deep: entry.deep,
       changeType: 'create',
       changeReason: cleanText(input.note, LIMITS.versionNote) || '创建记忆',
       sourceConversation: cleanLine(input.sourceConversation, 120),
@@ -3849,7 +3909,9 @@ function saveEntry(store, input) {
   const snapshotOf = () =>
     JSON.stringify([
       entry.title,
+      entry.brief,
       entry.content,
+      entry.deep,
       entry.summary,
       entry.type,
       entry.status,
@@ -3868,11 +3930,15 @@ function saveEntry(store, input) {
   const before = snapshotOf()
   const titleChanged = input.title !== undefined && cleanLine(input.title, LIMITS.title) !== entry.title
   if (titleChanged) entry.title = cleanLine(input.title, LIMITS.title) || entry.title
+  const briefChanged = Boolean(briefInput) && briefInput !== entry.brief
+  const deepChanged = input.deep !== undefined && deepInput !== entry.deep
   if (contentChanged) {
     entry.content = content
     if (!legacySummary) entry.summary = deriveSummary(content, entry.title)
   }
   if (legacySummary) entry.summary = legacySummary
+  if (briefChanged) entry.brief = briefInput
+  if (deepChanged) entry.deep = deepInput
   if (input.type !== undefined) entry.type = normalizeType(input.type)
   if (input.domains !== undefined) entry.domains = normalizeDomains(input.domains)
   if (input.tags !== undefined) entry.tags = normalizeTags(input.tags)
@@ -3895,10 +3961,12 @@ function saveEntry(store, input) {
   }
   const after = snapshotOf()
   if (after !== before) {
-    if (titleChanged || contentChanged) {
+    if (titleChanged || contentChanged || briefChanged || deepChanged) {
       pushVersion(entry, {
         title: entry.title,
+        brief: entry.brief,
         content: entry.content,
+        deep: entry.deep,
         changeType: normalizeChangeType(input.changeType || 'refine'),
         changeReason: cleanText(input.note, LIMITS.versionNote) || '编辑内容',
         sourceConversation: cleanLine(input.sourceConversation, 120),
@@ -4869,10 +4937,14 @@ function restoreVersion(state, input) {
   const before = entry.content
   entry.content = version.content
   entry.title = version.title || entry.title
+  entry.brief = version.brief || deriveBrief(entry.content, entry.title)
+  entry.deep = version.deep || ''
   entry.summary = deriveSummary(entry.content, entry.title)
   const created = pushVersion(entry, {
     title: entry.title,
+    brief: entry.brief,
     content: entry.content,
+    deep: entry.deep,
     changeType: 'restore',
     changeReason: '回滚到第 ' + version.version + ' 版（' + CHANGE_LABEL[version.changeType] + '）',
     evidenceIds: version.evidenceIds,
@@ -5490,6 +5562,7 @@ function nodeSubtree(store, nodeId) {
 function describeEntry(entry, state) {
   const parts = ['[' + TYPE_LABEL[entry.type] + ' / ' + STATUS_LABEL[entry.status] + '] ' + entry.title]
   parts.push('id=' + entry.id)
+  if (entry.brief) parts.push('一句话: ' + entry.brief)
   if (entry.domains.length) parts.push('领域: ' + entry.domains.map((domain) => DOMAIN_LABEL[domain]).join('、'))
   if (entry.tags.length) parts.push('标签: ' + entry.tags.map((tag) => '#' + tag).join(' '))
   const project = state.projects.find((item) => item.id === entry.projectId)
@@ -5535,8 +5608,9 @@ function describeEntryFull(entry, state) {
   if (project) lines.push('项目: ' + project.name)
   if (entry.domains.length) lines.push('领域: ' + entry.domains.map((domain) => DOMAIN_LABEL[domain]).join('、'))
   if (entry.tags.length) lines.push('标签: ' + entry.tags.map((tag) => '#' + tag).join(' '))
-  if (entry.summary && entry.summary !== entry.content) lines.push('摘要: ' + entry.summary)
-  if (entry.content) lines.push('正文:\n' + entry.content)
+  if (entry.brief) lines.push('一句话: ' + entry.brief)
+  if (entry.content) lines.push('详情:\n' + entry.content)
+  if (entry.deep) lines.push('最深:\n' + entry.deep)
   if (entry.facts.length) {
     lines.push('要点:')
     for (const fact of entry.facts) lines.push('  - ' + fact.label + ' = ' + fact.value)
@@ -5690,6 +5764,7 @@ function writeParameters() {
         type: 'string',
         enum: [
           'entry-save',
+          'entry-organize',
           'entry-delete',
           'entry-status',
           'entry-flag',
@@ -5734,12 +5809,16 @@ function writeParameters() {
           'import'
         ],
         description:
-          'entry-save 新建或更新记忆（带 id 即更新，正文变化会记版本）；entry-delete 删除记忆；entry-status 改状态；entry-flag 切换收藏或置顶；entry-bulk 批量改状态/项目/收藏/集合；entry-collections 单条记忆增删所属集合（传 add / remove 数组）；entry-protect 设置保护级别（normal / confirmed / protected）；entry-version-restore 回滚到某个历史版本；evidence-add 给记忆补一条来源证据；proposal-decide 接受或拒绝 AI 修改建议（decision: accept / reject）；memory-merge 合并重复记忆；memory-observe 从对话观察沉淀记忆（自动对比、更新或生成建议）；memory-recall 按当前任务检索最该被调用的记忆；memory-tidy 返回整理中心数据；tidy-apply 一键整理（合并高度重复的记忆、确认高置信关系，dryRun 默认 true 只预览）；relation-create 建立带类型的关联；relation-update 改关联；relation-decide 确认或拒绝 AI 建议的关联；collection-save 新建或修改记忆集合；collection-members 增删集合成员；collection-merge / collection-split 合并或拆分集合；entry-restore / collection-restore 恢复刚被删除的记忆或集合（撤销用，保留原 id）；project-save / project-delete 管理项目空间；project-merge 把 sourceIds 里的几个项目并进 targetId（记忆、知识对象、记忆区、视图一起迁走）；project-reorder 调整项目顺序（传 ids 数组）；frame-save / frame-delete 管理关系图上的记忆框（框住一组记忆，方便阅读）；layout-save 保存关系图的手动布局（positions: {记忆id: {x, y}}）；layout-clear 清空手动布局；import 导入外部 JSON（mode: merge / replace）；node-save 新建或更新知识对象（nodeType: project/system/subsystem/concept/workflow/preference/principle/method）；node-delete 归档或删除知识对象（mode: hard 才真删）；node-archive / node-restore；node-merge 合并重复对象（targetId 保留、sourceId 并入）；node-link-memory / node-unlink-memory 关联或解除关联记忆。'
+          'entry-save 新建或更新记忆（带 id 即更新，正文变化会记版本）；新建时正文会先被整理成人话三层（要原样存传 raw: true）；entry-organize 把已有记忆重新整理成三层（传 ids，最多 20 条）；entry-delete 删除记忆；entry-status 改状态；entry-flag 切换收藏或置顶；entry-bulk 批量改状态/项目/收藏/集合；entry-collections 单条记忆增删所属集合（传 add / remove 数组）；entry-protect 设置保护级别（normal / confirmed / protected）；entry-version-restore 回滚到某个历史版本；evidence-add 给记忆补一条来源证据；proposal-decide 接受或拒绝 AI 修改建议（decision: accept / reject）；memory-merge 合并重复记忆；memory-observe 从对话观察沉淀记忆（自动对比、更新或生成建议）；memory-recall 按当前任务检索最该被调用的记忆；memory-tidy 返回整理中心数据；tidy-apply 一键整理（合并高度重复的记忆、确认高置信关系，dryRun 默认 true 只预览）；relation-create 建立带类型的关联；relation-update 改关联；relation-decide 确认或拒绝 AI 建议的关联；collection-save 新建或修改记忆集合；collection-members 增删集合成员；collection-merge / collection-split 合并或拆分集合；entry-restore / collection-restore 恢复刚被删除的记忆或集合（撤销用，保留原 id）；project-save / project-delete 管理项目空间；project-merge 把 sourceIds 里的几个项目并进 targetId（记忆、知识对象、记忆区、视图一起迁走）；project-reorder 调整项目顺序（传 ids 数组）；frame-save / frame-delete 管理关系图上的记忆框（框住一组记忆，方便阅读）；layout-save 保存关系图的手动布局（positions: {记忆id: {x, y}}）；layout-clear 清空手动布局；import 导入外部 JSON（mode: merge / replace）；node-save 新建或更新知识对象（nodeType: project/system/subsystem/concept/workflow/preference/principle/method）；node-delete 归档或删除知识对象（mode: hard 才真删）；node-archive / node-restore；node-merge 合并重复对象（targetId 保留、sourceId 并入）；node-link-memory / node-unlink-memory 关联或解除关联记忆。'
       },
       id: { type: 'string', description: '记忆 / 集合 / 关联 / 项目的 id（更新时必填）' },
       title: { type: 'string', description: '记忆标题，一句话说清是什么' },
       summary: { type: 'string', description: '一句话摘要，不填会从正文自动生成' },
-      content: { type: 'string', description: '正文，支持 Markdown' },
+      brief: { type: 'string', description: '第一层：一句话结论（≤60 字，人话）。不填就自动整理；填了就覆盖自动整理的结果' },
+      content: { type: 'string', description: '第二层：详情，支持 Markdown（≤4000 字为宜）。新建时不填 brief 会被自动整理成人话' },
+      deep: { type: 'string', description: '第三层：最深，写清什么时候、做什么、为什么、怎么执行、坑和例外' },
+      organize: { type: 'boolean', description: '强制重新整理成三层（更新已有记忆时用），默认只在新建时整理' },
+      raw: { type: 'boolean', description: 'true 表示正文原样入库，不整理成人话' },
       type: { type: 'string', enum: ENTRY_TYPES, description: '记忆类型' },
       domains: { type: 'array', items: { type: 'string', enum: DOMAINS }, description: '业务领域，可多选' },
       tags: { type: 'array', items: { type: 'string' }, description: '标签' },
@@ -6050,8 +6129,26 @@ function formatWriteResult(result, state) {
   if (result.restored && result.collection) {
     return '已恢复集合：' + result.collection.name + '\nid=' + result.collection.id
   }
+  if (result.kind === 'organize') {
+    const lines = ['整理完成 ' + result.items.length + ' 条：']
+    for (const item of result.items) lines.push('- ' + item.title + '：' + item.brief)
+    if (result.skipped && result.skipped.length) {
+      lines.push(
+        '跳过 ' + result.skipped.length + ' 条：' +
+          result.skipped.map((item) => item.id + '（' + item.reason + '）').join('、')
+      )
+    }
+    return lines.join('\n')
+  }
   if (result.kind === 'recall') {
-    const lines = ['按任务「' + result.task + '」召回 ' + result.items.length + ' 条记忆：']
+    const level = Math.max(1, Math.min(3, Number(result.level) || 1))
+    const lines = [
+      '按任务「' + result.task + '」召回 ' + result.items.length + ' 条记忆' +
+        (level > 1
+          ? '（展开到第 ' + level + ' 层）'
+          : '（默认只给一句话；要看详情传 level: 2，要看怎么执行传 level: 3）') +
+        '：'
+    ]
     for (const item of result.items) {
       const entry = state.entries.find((candidate) => candidate.id === item.entryId)
       lines.push(
@@ -6059,9 +6156,15 @@ function formatWriteResult(result, state) {
         '（' + TYPE_LABEL[item.type] + ' · ' + STATUS_LABEL[item.status] +
         (item.protectionLevel === 'protected' ? ' · 固有约定' : '') + '）id=' + item.entryId
       )
-      if (entry) {
-        const body = String(entry.content || '').slice(0, 400)
-        lines.push('  ' + body.replace(/\s+/g, ' '))
+      if (!entry) continue
+      const brief = entry.brief || deriveBrief(entry.content, entry.title)
+      if (brief) lines.push('  ' + brief)
+      if (level >= 2 && entry.content) {
+        const detail = String(entry.content).replace(/\s+/g, ' ').slice(0, level >= 3 ? 1200 : 400)
+        lines.push('  详情：' + detail)
+      }
+      if (level >= 3 && entry.deep) {
+        lines.push('  最深：' + String(entry.deep).replace(/\s+/g, ' ').slice(0, 1600))
       }
     }
     if (!result.items.length) lines.push('- 没有相关记忆')
@@ -6172,6 +6275,109 @@ function isLoopbackOrigin(value) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 提示层：把库里「有什么」压成一张每轮重读的索引卡。
+// 规则放 section（稳定、进前缀缓存），事实放 context（每轮刷新）——
+// 卡只回答「库里有什么」，不承担「该不该查」；后者在 section 里写死。
+// 生成必须确定：同样的库只能得到同样的字，否则每轮都变，前缀缓存白搭。
+// ---------------------------------------------------------------------------
+
+const INDEX_GROUPS = [
+  { label: '战斗与关卡', domains: ['combat', 'level'] },
+  { label: '成长与经济', domains: ['growth', 'economy', 'monetization'] },
+  { label: '活动与运营', domains: ['event', 'operation'] },
+  { label: '界面与社交', domains: ['uiux', 'social'] },
+  { label: '技术约束', domains: ['tech'] },
+  { label: '通用与流程', domains: [] }
+]
+
+const INDEX_TITLE_LIMIT = 14
+const INDEX_MAX_PER_GROUP = 4
+const INDEX_MIN_PER_GROUP = 1
+const INDEX_MAX_PROTECTED = 8
+// 中文按 1.6 字/token 粗估：960 字 ≈ 600 token。超了先砍每组条数，★ 行不砍。
+const INDEX_CHAR_BUDGET = 960
+const INDEX_SEARCH_LINE = '未列出的条目用 design_memory_search 查'
+
+function indexTitle(entry) {
+  const raw = String(entry.title || entry.summary || '').replace(/\s+/g, ' ').trim()
+  if (!raw) return ''
+  return raw.length > INDEX_TITLE_LIMIT ? raw.slice(0, INDEX_TITLE_LIMIT) + '…' : raw
+}
+
+function indexGroupLabel(entry) {
+  // 只认第一个领域：一条记忆归一组，多领域不会在卡里被重复计数。
+  const primary = Array.isArray(entry.domains) ? entry.domains[0] : ''
+  const rule = INDEX_GROUPS.find((item) => item.domains.includes(primary))
+  return (rule || INDEX_GROUPS[INDEX_GROUPS.length - 1]).label
+}
+
+function indexOrder(left, right) {
+  const leftProtected = left.protectionLevel === 'protected' ? 0 : 1
+  const rightProtected = right.protectionLevel === 'protected' ? 0 : 1
+  if (leftProtected !== rightProtected) return leftProtected - rightProtected
+  const leftStamp = String(left.updatedAt || '')
+  const rightStamp = String(right.updatedAt || '')
+  if (leftStamp !== rightStamp) return leftStamp < rightStamp ? 1 : -1
+  return indexTitle(left).localeCompare(indexTitle(right), 'zh')
+}
+
+function buildMemoryIndexCard(state) {
+  const entries = Array.isArray(state && state.entries) ? state.entries : []
+  const live = entries.filter((entry) => entry && entry.status === 'active')
+  // 空库不注入任何东西：宁可少一段提示，也不要塞一行没内容的表头。
+  if (!live.length) return ''
+  const nodes = (Array.isArray(state && state.nodes) ? state.nodes : []).filter(
+    (node) => node && node.status !== 'merged'
+  )
+  const hidden = entries.filter((entry) => entry && entry.status !== 'active')
+  const countStatus = (ids) => hidden.filter((entry) => ids.includes(entry.status)).length
+  const pending = countStatus(['draft', 'pending', 'review'])
+  const dropped = countStatus(['deprecated', 'archived'])
+  const extras = []
+  if (pending) extras.push(pending + ' 条草稿/候选')
+  if (dropped) extras.push(dropped + ' 条已废弃')
+  const head =
+    '记忆索引（' + live.length + ' 条已生效 / ' + nodes.length + ' 个知识对象' +
+    (extras.length ? '；另 ' + extras.join('、') + '未列' : '') + '）：'
+
+  const groups = new Map()
+  for (const rule of INDEX_GROUPS) groups.set(rule.label, [])
+  for (const entry of live) groups.get(indexGroupLabel(entry)).push(entry)
+  for (const list of groups.values()) list.sort(indexOrder)
+  const protectedList = live
+    .filter((entry) => entry.protectionLevel === 'protected')
+    .sort(indexOrder)
+
+  const draw = (perGroup) => {
+    const lines = [head]
+    let shown = 0
+    for (const [label, list] of groups) {
+      if (!list.length) continue
+      const slice = list.slice(0, perGroup)
+      shown += slice.length
+      lines.push(
+        label + ' ' + list.length + '：' +
+        slice.map(indexTitle).filter(Boolean).join(' / ') +
+        (slice.length < list.length ? ' …' : '')
+      )
+    }
+    if (protectedList.length) {
+      lines.push('★ 固有约定：' + protectedList.slice(0, INDEX_MAX_PROTECTED).map(indexTitle).filter(Boolean).join(' / '))
+    }
+    if (shown < live.length) lines.push(INDEX_SEARCH_LINE)
+    return lines.join('\n')
+  }
+
+  let perGroup = INDEX_MAX_PER_GROUP
+  let card = draw(perGroup)
+  while (card.length > INDEX_CHAR_BUDGET && perGroup > INDEX_MIN_PER_GROUP) {
+    perGroup -= 1
+    card = draw(perGroup)
+  }
+  return card
+}
+
 export function apply(ctx) {
   const home = process.env.DSH_HOME || path.join(homedir(), '.dsh')
   const defaultDir = path.join(home, 'design-memory')
@@ -6195,6 +6401,28 @@ export function apply(ctx) {
   let modelRoute = { provider: '', model: '', enabled: false }
   // 自动观察开关：每轮结束后先判断该不该记（新建 / 并进老记忆 / 不记），新建的先落候选。默认开启。
   let autoObserve = true
+
+  // 索引卡缓存：条数、已生效数、最新更新时间、固有约定数、知识对象数都没变，
+  // 说明库没被写过，直接返回上次那张卡；任何一次写库都会改其中至少一个。
+  let indexMemo = { key: '', text: '' }
+  function memoryIndexCard() {
+    const entries = Array.isArray(state.entries) ? state.entries : []
+    let latest = ''
+    let activeCount = 0
+    let protectedCount = 0
+    for (const entry of entries) {
+      if (!entry) continue
+      const stamp = String(entry.updatedAt || '')
+      if (stamp > latest) latest = stamp
+      if (entry.status === 'active') activeCount += 1
+      if (entry.status === 'active' && entry.protectionLevel === 'protected') protectedCount += 1
+    }
+    const nodes = Array.isArray(state.nodes) ? state.nodes.length : 0
+    const key = entries.length + '|' + activeCount + '|' + latest + '|' + protectedCount + '|' + nodes
+    if (key === indexMemo.key) return indexMemo.text
+    indexMemo = { key, text: buildMemoryIndexCard(state) }
+    return indexMemo.text
+  }
 
   async function readConfig() {
     try {
@@ -6288,6 +6516,8 @@ export function apply(ctx) {
 
   function collectChunkText(chunk) {
     if (!chunk || typeof chunk !== 'object') return ''
+    // 推理增量单独走一路时别混进正文。
+    if (chunk.type === 'reasoning' || chunk.type === 'thinking' || chunk.kind === 'reasoning') return ''
     if (typeof chunk.text === 'string') return chunk.text
     if (typeof chunk.delta === 'string') return chunk.delta
     if (chunk.content && typeof chunk.content.text === 'string') return chunk.content.text
@@ -6341,6 +6571,154 @@ export function apply(ctx) {
       clearTimeout(timer)
       console.warn('[design-memory] 模型整理失败，回退本地启发式：', error && error.message)
       return ''
+    }
+  }
+
+  // 三层记忆：写库时把材料整理成「一句话 / 详情 / 最深」。
+  // 只在写记忆时跑一次，远比每轮把几百字正文塞进上下文便宜。
+  const ORGANIZE_SYSTEM = [
+    '你在整理一个游戏策划的长期记忆库。把材料整理成三层，全部说人话：短句，主谓宾齐全，像同事口头交接那样。不要电报体，不要堆参数，不要表格，不要「结论：」「要点：」这类前缀，也不要「本记忆」这种腔调。',
+    '第一层 brief：一句话说清结论，60 字以内，念出来别人能听懂。',
+    '第二层 detail：2 到 4 句，说清这是什么、边界在哪、为什么这么定，300 字以内。',
+    '第三层 deep：分段写清什么时候用、什么场景下用、依据和出处、具体怎么执行（步骤、参数、配置路径），以及踩过的坑和例外。材料里没有的就留空，不要编。',
+    '材料里的专有名词、数值和路径原样保留，不要改写成别的东西。',
+    '只输出一个 JSON 对象：{"brief":"…","detail":"…","deep":"…"}。不要代码块标记，不要额外解释。'
+  ].join('\n')
+
+  function parseOrganizeAnswer(raw) {
+    const data = extractJsonObject(raw)
+    if (!data) return null
+    // 模型偶尔会把键名写成中文或同义词，这里一并认下，免得只拿到半份结果。
+    const pick = (...keys) => {
+      for (const key of keys) {
+        const value = data[key]
+        if (typeof value === 'string' && value.trim()) return value
+      }
+      return ''
+    }
+    const brief = cleanLine(pick('brief', 'oneLine', 'summary', '一句话', '摘要'), LIMITS.brief)
+    const detail = cleanText(pick('detail', 'content', 'details', '详情', '正文'), LIMITS.body)
+    const deep = cleanText(pick('deep', 'deepest', 'detail2', '最深', '细节'), LIMITS.deep)
+    if (!brief && !detail) return null
+    if (looksLikeReasoning(brief) && looksLikeReasoning(detail)) return null
+    return { brief, detail, deep: deep.trim() === '暂无' ? '' : deep }
+  }
+
+  // 推理模型会把「我要输出 JSON……」的思考过程一起流出来。这类文本一旦当成正文存进去，
+  // 记忆就变成了一段自言自语——宁可回退到本地规则，也不收。
+  function looksLikeReasoning(value) {
+    const text = String(value || '')
+    if (!text.trim()) return false
+    const head = text.slice(0, 240).toLowerCase()
+    if (/(we need|need to (produce|answer|organize|output|respond)|json only|let me|the user (asks|wants)|answer in (chinese|json)|here('| i)s the json)/.test(head)) {
+      return true
+    }
+    if (/(我们需要(回答|整理|输出|把)|需要整理成|需要输出|只输出\s*json|整理成三层\s*json|回答用户)/.test(text.slice(0, 240))) {
+      return true
+    }
+    const latin = (head.match(/[a-z]/g) || []).length
+    const cjk = (head.match(/[\u4e00-\u9fa5]/g) || []).length
+    return latin > 40 && latin > cjk * 2
+  }
+
+  // 从可能夹着思考过程的回答里挑出真正的 JSON：按括号配平逐个试，优先认带 brief/detail 的对象。
+  function extractJsonObject(raw) {
+    const text = String(raw || '')
+    if (!text.trim()) return null
+    const starts = []
+    for (let i = 0; i < text.length; i += 1) {
+      if (text[i] === '{') starts.push(i)
+    }
+    for (let s = starts.length - 1; s >= 0; s -= 1) {
+      const start = starts[s]
+      let depth = 0
+      for (let i = start; i < text.length; i += 1) {
+        if (text[i] === '{') depth += 1
+        else if (text[i] === '}') {
+          depth -= 1
+          if (depth === 0) {
+            const slice = text.slice(start, i + 1)
+            try {
+              const parsed = JSON.parse(slice)
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                if ('brief' in parsed || 'detail' in parsed || 'deep' in parsed) return parsed
+              }
+            } catch (error) {
+              // 继续试上一个 {
+            }
+            break
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  // 拿不到模型时的兜底：一句话取正文里第一个像样的句子，详情留原文，最深留空。
+  // 不假装会整理，只是不丢内容。
+  function fallbackLayers(text, title) {
+    const detail = cleanText(text, LIMITS.body)
+    return { brief: deriveBrief(detail, title), detail, deep: '' }
+  }
+
+  async function organizeLayers(title, text) {
+    const material = cleanText(text, 8000)
+    if (!material.trim()) return null
+    const answer = await askModel(
+      ORGANIZE_SYSTEM,
+      '标题：' + (cleanLine(title, LIMITS.title) || '（无）') + '\n\n材料：\n' + material,
+      2600
+    )
+    if (looksLikeReasoning(answer)) {
+      return fallbackLayers(material, cleanLine(title, LIMITS.title))
+    }
+    const parsed = parseOrganizeAnswer(answer)
+    if (parsed) {
+      return {
+        brief: parsed.brief || deriveBrief(parsed.detail, title),
+        detail: parsed.detail || material,
+        deep: parsed.deep || ''
+      }
+    }
+    // 没按 JSON 回但也给了像样的一段话：当作详情收下，别拿原文把它盖掉。
+    const prose = looksLikeReasoning(answer) ? '' : cleanMemoryProse(answer)
+    if (prose) {
+      return { brief: deriveBrief(prose, cleanLine(title, LIMITS.title)), detail: prose, deep: '' }
+    }
+    // 只剩「在思考」或「什么都没给」两种情况：再要一次，明确不要思考过程。
+    const retry = await askModel(
+      ORGANIZE_SYSTEM.concat('\n重要：只输出那个 JSON 对象本身，第一个字符必须是 {，不要任何思考、解释或前后缀。'),
+      '标题：' + (cleanLine(title, LIMITS.title) || '（无）') + '\n\n材料：\n' + material,
+      2600
+    )
+    const second = parseOrganizeAnswer(retry)
+    if (second) {
+      return {
+        brief: second.brief || deriveBrief(second.detail, title),
+        detail: second.detail || material,
+        deep: second.deep || ''
+      }
+    }
+    const retryProse = looksLikeReasoning(retry) ? '' : cleanMemoryProse(retry)
+    noteOrganizeMiss(title, answer, retry)
+    if (retryProse) {
+      return { brief: deriveBrief(retryProse, cleanLine(title, LIMITS.title)), detail: retryProse, deep: '' }
+    }
+    return fallbackLayers(material, cleanLine(title, LIMITS.title))
+  }
+
+  // 整理失败时留一份原始回答，方便下次判断是模型在思考还是解析出了岔子。
+  async function noteOrganizeMiss(title, first, second) {
+    try {
+      const path = storageFile.replace(/memories\.json$/, 'organize-miss.log')
+      const line = [
+        '--- ' + isoNow() + ' ' + cleanLine(title, LIMITS.title),
+        '[1] ' + String(first || '').slice(0, 1200),
+        '[2] ' + String(second || '').slice(0, 1200)
+      ].join('\n') + '\n'
+      await appendFile(path, line, 'utf8').catch(() => {})
+    } catch (error) {
+      // 记日志失败不影响主流程
     }
   }
 
@@ -6460,6 +6838,75 @@ export function apply(ctx) {
     }
   }
 
+  // 写记忆前的整理：新建记忆默认把正文整理成人话三层；
+  // 已有记忆只在明确要求时（organize: true）才重写，避免改个字就把全文洗一遍。
+  async function prepareWriteInput(params) {
+    const action = cleanLine(params && params.action, 40)
+    if (action !== 'entry-save') return params
+    const content = String(params && params.content !== undefined ? params.content : (params && params.body) || '')
+    if (!content.trim()) return params
+    const hasBrief = String(params.brief !== undefined ? params.brief : params.oneLine || '').trim()
+    const isUpdate = Boolean(params.id)
+    const wanted = params.organize === true || (!isUpdate && !hasBrief && params.raw !== true)
+    if (!wanted) return params
+    const layers = await organizeLayers(params.title, content)
+    if (!layers) return params
+    return Object.assign({}, params, {
+      brief: hasBrief || layers.brief,
+      content: layers.detail || content,
+      deep: params.deep !== undefined && String(params.deep).trim() ? params.deep : layers.deep
+    })
+  }
+
+  // entry-organize：把已有记忆逐条重写成人话三层。模型调用在写盘之前完成，
+  // 落库仍然走 persist，一次事务写完。
+  async function runOrganize(params) {
+    const ids = (Array.isArray(params.ids) ? params.ids : [])
+      .map((id) => cleanLine(id, 64))
+      .filter(Boolean)
+      .slice(0, 20)
+    if (!ids.length) throw httpError(400, 'empty-ids', '需要提供要整理的记忆 id（ids 数组）')
+    const prepared = []
+    const skipped = []
+    for (const id of ids) {
+      const entry = findEntry(state, id)
+      if (!entry) {
+        skipped.push({ id, reason: '记忆不存在' })
+        continue
+      }
+      if (entry.protectionLevel === 'protected' && params.force !== true) {
+        skipped.push({ id, reason: '固有约定，需 force: true' })
+        continue
+      }
+      // 只喂正文：一句话是派生出来的（会剥掉下划线和星号），混进材料再回退就会把原文改脏。
+      const layers = await organizeLayers(entry.title, entry.content)
+      if (!layers) {
+        skipped.push({ id, reason: '整理失败（模型没给出结果）' })
+        continue
+      }
+      prepared.push({ id, layers })
+    }
+    return persist((current) => {
+      const items = []
+      for (const item of prepared) {
+        const entry = findEntry(current, item.id)
+        if (!entry) continue
+        saveEntry(current, {
+          id: item.id,
+          brief: item.layers.brief,
+          content: item.layers.detail,
+          deep: item.layers.deep,
+          changeType: 'refine',
+          note: '整理成人话三层',
+          createdBy: 'ai',
+          force: true
+        })
+        items.push({ id: item.id, title: entry.title, brief: item.layers.brief })
+      }
+      return { kind: 'organize', items, skipped }
+    })
+  }
+
   const ready = load()
 
   // 当前 DSH 的工具契约要求每个工具声明输出：schema + render（可选 presentationMeta）。
@@ -6546,6 +6993,7 @@ export function apply(ctx) {
     description: [
       '写入「知微」记忆库：保存记忆、改状态、建立带类型的关系、维护记忆集合与项目空间。',
       '新建记忆只需 title + content，其余字段可省略，类型与领域会按内容兜底。',
+      '记忆分三层：brief 一句话 / content 详情 / deep 最深（什么时候用、为什么、怎么执行）。新建时正文会被自动整理成人话三层；要原样存传 raw: true，要指定一句话就传 brief。',
       '关系类型: belongs_to 归属于 / depends_on 依赖于 / affects 影响 / derived_from 来源于 / references 参考 / conflicts_with 冲突 / supersedes 替代 / refines 细化。',
       '新建集合传 name + memberIds；改集合只传要变的字段。'
     ].join('\n'),
@@ -6553,7 +7001,12 @@ export function apply(ctx) {
     output: TEXT_OUTPUT,
     async execute(params) {
       await ready
-      const result = await persist((current) => applyAction(current, params))
+      const input = params || {}
+      if (cleanLine(input.action, 40) === 'entry-organize') {
+        return formatWriteResult(await runOrganize(input), state)
+      }
+      const prepared = await prepareWriteInput(input)
+      const result = await persist((current) => applyAction(current, prepared))
       return formatWriteResult(result, state)
     }
   })
@@ -6721,6 +7174,8 @@ export function apply(ctx) {
     name: 'design_memory_recall',
     description: [
       '按当前任务从「知微」里取回最该用的记忆，并记录一次真实调用。',
+      '系统提示里「记忆索引」列到的任一条命中当前任务时必须调用；写交付物（方案 / md / xlsx / 拆解稿 / 配置表）之前必须调用。',
+      '默认只返回每条的一句话（第一层），够用就别展开；要看详情传 level: 2，要看怎么执行/坑传 level: 3。',
       '优先级：当前项目已生效且受保护的约定 → 当前项目相关记忆 → 全局用户习惯 → 其它。',
       '返回的每条都带优先级、类型、状态、保护级别和命中理由；固有约定会标明「固有约定，需明确遵守」。',
       '历史方案和已废弃记忆默认不会被当成当前有效规则。'
@@ -6731,6 +7186,7 @@ export function apply(ctx) {
         task: { type: 'string', description: '当前任务或问题，例如「写一版活动公告」' },
         projectId: { type: 'string', description: '当前项目 id' },
         frameId: { type: 'string', description: '只在这个记忆区里找（关系图上的框，含嵌套子框）' },
+        level: { type: 'number', description: '展开到第几层，默认 1 只给一句话，2 给详情，3 给最深' },
         limit: { type: 'number', description: '取回条数，默认 6，最多 20' }
       },
       required: ['task'],
@@ -6821,6 +7277,14 @@ export function apply(ctx) {
       const action = cleanLine(input.action, 40)
       if (action === 'suggest.entry') {
         return sendJson(res, 200, { ok: true, suggestion: suggestEntry(input, state) })
+      }
+      if (action === 'entry.organize') {
+        const text = input.content !== undefined ? input.content : input.text
+        const layers = await organizeLayers(input.title, text)
+        return sendJson(res, 200, {
+          ok: true,
+          organized: layers || { brief: '', detail: '', deep: '' }
+        })
       }
       if (action === 'suggest.entry.batch') {
         const items = Array.isArray(input.items) ? input.items.slice(0, 40) : []
@@ -7054,14 +7518,22 @@ export function apply(ctx) {
           throw httpError(400, 'protected-entry', '固有约定的正文不能自动改写')
         }
         if (!modelReady()) throw httpError(400, 'no-model', '先在设置里配一个整理用的模型')
-        const text = await rewriteMemoryText(entry.title, entry.content)
-        if (!text) throw httpError(502, 'model-failed', '模型没有返回可用的正文')
+        const layers = await organizeLayers(entry.title, entry.content)
+        if (!layers) throw httpError(502, 'model-failed', '模型没有返回可用的正文')
         const snapshot = cloneState()
         const done = await persist((current) => {
           const target = findEntry(current, id)
           if (!target) throw httpError(404, 'entry-not-found', '记忆不存在')
-          target.content = text
-          touchEntry(target, '正文被精简重写')
+          saveEntry(current, {
+            id,
+            brief: layers.brief,
+            content: layers.detail,
+            deep: layers.deep,
+            changeType: 'refine',
+            note: '整理成人话三层',
+            createdBy: 'ai',
+            force: true
+          })
           return { entry: target }
         })
         pushUndo(snapshot)
@@ -7093,16 +7565,22 @@ export function apply(ctx) {
         for (const id of ids) {
           const entry = findEntry(state, id)
           if (!entry || entry.protectionLevel === 'protected') continue
-          const text = await rewriteMemoryText(entry.title, entry.content)
-          if (!text) {
+          const layers = await organizeLayers(entry.title, entry.content)
+          if (!layers) {
             failed.push(id)
             continue
           }
           await persist((current) => {
-            const target = findEntry(current, id)
-            if (!target) return {}
-            target.content = text
-            touchEntry(target, '正文被精简重写')
+            saveEntry(current, {
+              id,
+              brief: layers.brief,
+              content: layers.detail,
+              deep: layers.deep,
+              changeType: 'refine',
+              note: '整理成人话三层',
+              createdBy: 'ai',
+              force: true
+            })
             return {}
           })
           rewritten += 1
@@ -7117,8 +7595,35 @@ export function apply(ctx) {
           undo: undoInfo(),
           storagePath: storageFile
         })
-      }      const undoSnapshot = UNDOABLE_ACTIONS.has(action) ? cloneState() : null
-      const result = await persist((current) => applyAction(current, input))
+      }
+      let writeInput = input
+      if (action === 'entry-organize') {
+        const organized = await runOrganize(input)
+        return sendJson(res, 200, {
+          ok: true,
+          ...organized,
+          ...serializeState(state),
+          stats: stats(),
+          undo: undoInfo(),
+          storagePath: storageFile
+        })
+      }
+      // 面板的「记一条」可以要求入库时顺手整理成人话三层；编辑器里的三层是用户自己填的，原样保存。
+      if (action === 'entry-save' && input.organize === true) {
+        const text = String(input.content !== undefined ? input.content : input.body || '')
+        if (text.trim() && !String(input.brief || '').trim()) {
+          const layers = await organizeLayers(input.title, text)
+          if (layers) {
+            writeInput = Object.assign({}, input, {
+              brief: layers.brief,
+              content: layers.detail,
+              deep: input.deep !== undefined && String(input.deep).trim() ? input.deep : layers.deep
+            })
+          }
+        }
+      }
+      const undoSnapshot = UNDOABLE_ACTIONS.has(action) ? cloneState() : null
+      const result = await persist((current) => applyAction(current, writeInput))
       if (undoSnapshot) {
         undoStack.push({ state: undoSnapshot, action: action, at: isoNow() })
         if (undoStack.length > UNDO_LIMIT) undoStack.splice(0, undoStack.length - UNDO_LIMIT)
@@ -7287,6 +7792,7 @@ export function apply(ctx) {
       '标题：' + cleanLine(title, LIMITS.title) + '\n原文：\n' + cleanText(text, 4000),
       600
     )
+    if (looksLikeReasoning(raw)) return ''
     return cleanMemoryProse(raw)
   }
   function memoryIndexForTriage(current) {
@@ -7471,10 +7977,11 @@ export function apply(ctx) {
     console.warn('[design-memory] 自动观察没有挂上：', error && error.message)
   }
 
-  // 静态提示：告诉模型「知微」存在，以及什么时候该召回、什么时候该沉淀。
+  // 静态提示：告诉模型「知微」存在，以及什么时候必须召回、什么时候该沉淀。
   // 真实调用仍然通过 design_memory_recall / design_memory_observe 工具完成，
   // 不伪造自动注入，也不在用户不知情时改库。
-  // 宿主契约万一变了（没有 systemPrompt 服务，或 section 签名不同），只该少一段提示，
+  // 规则写死在 section 里（稳定、进前缀缓存）；库里有什么由 context 每轮刷新。
+  // 宿主契约万一变了（没有 systemPrompt 服务，或签名不同），只该少一段提示，
   // 不能连累工具与 HTTP 路由注册 —— 所以整体包一层 try/catch。
   try {
     ctx.inject(['systemPrompt'], (promptCtx) => {
@@ -7485,15 +7992,33 @@ export function apply(ctx) {
       order: 700,
       text: [
         '你有一个长期记忆库「知微」（工具：design_memory_recall / design_memory_observe / design_memory_search / design_memory_write / design_memory_suggest / design_memory_analyze）。',
-        '开始一个设计任务前，先用 design_memory_recall 按任务取回相关记忆：项目当前生效的约定优先，其次项目记忆，再次全局习惯。',
-        '取回的内容里，保护级别为「固有约定」的记忆必须遵守，除非用户明确要求改变；历史方案和已废弃记忆不能当作当前规则。',
-        '完成一段讨论、评审、排期或排查后，用 design_memory_observe 把稳定的结论沉淀进去，而不是把聊天记录整段存下来。',
-        '不要替用户确认新的约定，也不要在没有用户依据时修改固有约定；不确定的内容交给用户判断。'
+        '',
+        '必须先召回的情形（命中任一条就查，别靠猜）：',
+        '1. 本条消息或你要做的事，命中下面「记忆索引」里任一条的标题、对象或领域；',
+        '2. 要写交付物（md / xlsx / 方案 / 拆解稿 / 配置表）之前；',
+        '3. 你的结论与已召回内容冲突，或要改一条已生效的约定；',
+        '4. 换系统、换文件，或任务目标变了。',
+        '召回时 task 填用户原话；同会话任务没变可复用上次结果。',
+        '以下不必查：纯读取事实、纯格式转换、与历史口径无关的代码实现。',
+        '',
+        '取回之后：保护级别为「固有约定」的必须遵守，除非用户明确要求改变；',
+        '历史方案与已废弃记忆不能当现行规则。',
+        '',
+        '沉淀：一段讨论、评审、排期或排查有了稳定结论，用 design_memory_observe 存结论，',
+        '不存聊天记录。不代用户确认新约定；没有依据不改固有约定，拿不准交给用户判断。'
         ].join('\n')
+      })
+      // 动态事实：索引卡只描述当前库，不写规则。宿主每轮重读 text，
+      // 所以写库后下一轮自然跟着变，不需要重载插件。
+      if (typeof prompt.context !== 'function') return
+      prompt.context({
+        name: 'design-memory:index',
+        // 数字 order 不依赖宿主枚举表：context() 只校验 order 是不是有限数。
+        order: 900,
+        text: () => memoryIndexCard()
       })
     })
   } catch (error) {
     console.warn('[design-memory] system prompt section skipped:', error && error.message)
   }
 }
-

@@ -6,7 +6,7 @@
 
 ```json
 {
-  "version": 6,
+  "version": 7,
   "updatedAt": "2026-11-26T14:00:00.000Z",
   "projects": [],
   "entries": [],
@@ -22,7 +22,7 @@
 
 | 键 | 含义 |
 | --- | --- |
-| `version` | 数据版本，当前 **6**。插件版本与它无关，升级插件时低版本数据会自动迁移 |
+| `version` | 数据版本，当前 **7**。插件版本与它无关，升级插件时低版本数据会自动迁移 |
 | `projects` | 项目空间。至少有一个默认项目，删不掉最后一个 |
 | `entries` | 记忆（一条一条的事实/结论/约定） |
 | `relations` | 有向关系，两端可以是记忆也可以是知识对象 |
@@ -40,7 +40,9 @@
   "id": "mem_xxx",
   "title": "星云勘测传送带：数值与 ID",
   "summary": "一句话摘要（自动从正文派生，可改）",
-  "content": "正文，Markdown",
+  "brief": "一句话结论，召回和列表默认只给这一句",
+  "content": "详情，Markdown（第二层）",
+  "deep": "最详细的一层：什么时候用、为什么、怎么执行、坑",
   "type": "decision",
   "domains": ["event", "economy"],
   "tags": ["星云勘测", "传送带"],
@@ -62,6 +64,12 @@
 }
 ```
 
+- **三层记忆**（2.12.0 起）：`brief` 一句话 / `content` 详情 / `deep` 最深。
+  - `brief`：≤60 字的人话结论，召回默认只返回它；缺失时按「摘要 → 正文第一句」回填。
+  - `content`：2–4 句，说清是什么、边界、为什么；老数据的正文原样落在这里。
+  - `deep`：执行细节（什么时候用、步骤、参数、配置路径、坑与例外），可为空。
+  - 新建记忆时工具侧会先调整理模型整理成三层；`raw: true` 跳过整理，显式传 `brief` 则覆盖自动整理。面板编辑器里三层都由你自己填，「AI 整理成三层」按钮只是给草稿打底。
+  - `summary` 保留为旧字段与面板兜底，新数据以 `brief` 为准；版本快照同时记录三层，回滚时一起回滚。
 - **type**：8 类 —— `decision` 设计决策 / `rule` 设计规则 / `assumption` 设计假设 / `question` 设计问题 / `proposal` 设计方案 / `reference` 参考案例 / `metric` 数值数据 / `retro` 复盘结论 / `process` 流程约定 / `habit` 习惯 / `convention` 固有约定 / `context` 背景 / `task` 任务。旧版本里的分类会自动映射到这些类型，原分类保留在 `legacy` 字段里。
 - **status**：`draft` 草稿 / `pending` 候选 / `review` 待复核 / `active` 已生效 / `deprecated` 已废弃 / `archived` 已归档。归档的不参与日常检索与整理。
 - **protectionLevel**：`normal` / `confirmed`（已确认）/ `protected`（固有约定，默认锁定）。**protected 的记忆被静默改写时接口返回 409**，必须显式 `force: true` 才改，并且会多留一个版本。
@@ -195,5 +203,6 @@
 | 3 → 4 | 加版本、证据、保护级别、提案、召回记录 | 为每条记忆补第 1 版与"迁移自旧版本数据"证据 |
 | 4 → 5 | 加知识对象与对象关系 | 按项目补 project 节点，不凭空造业务对象 |
 | 5 → 6 | 关系改双端点，对象加版本 | 旧 `sourceMemoryId` 转 `sourceType/sourceId`，对象补版本 |
+| 6 → 7 | 记忆分三层（brief / content / deep） | 旧正文原样留在 `content`，`brief` 由摘要或正文第一句回填，`deep` 留空；需要人话重写的用 `entry-organize` 或面板「AI 整理成三层」 |
 
 迁移是**加法式**的：只补不删，原有记忆的 id、标题、正文、时间戳全部保留。迁移前会在同目录留一份带时间戳的备份；迁移结果可对照 `MIGRATION-REPORT.md`，数据层验收脚本 `tests/acceptance.mjs` 的 A6 项专门检查"迁移与读写不静默丢数据"。

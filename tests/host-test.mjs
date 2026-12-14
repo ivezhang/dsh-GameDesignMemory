@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_PATH = path.resolve(HERE, '..', 'index.js')
 const ROUTE = '/design-memory/api'
-const STORE_VERSION = 6
+const STORE_VERSION = 7
 
 const ENTRY_TYPES = ['decision', 'rule', 'assumption', 'question', 'proposal', 'reference', 'metric', 'retro', 'process']
 const RELATION_TYPES = ['belongs_to', 'depends_on', 'affects', 'derived_from', 'references', 'conflicts_with', 'supersedes', 'refines']
@@ -225,6 +225,7 @@ async function boot(dshHome) {
 
   const toolDefs = []
   const promptSections = []
+  const promptContexts = []
   let capturedRoute = null
   // 准入层的替身：测试通过改这两个值，模拟「没会话 / 来源不对 / 不是 owner」。
   const access = {
@@ -300,6 +301,16 @@ async function boot(dshHome) {
               if (!Number.isFinite(section.order)) throw new TypeError('section needs a finite order')
               promptSections.push(section)
               return () => {}
+            },
+            // 2.11.0：动态上下文。真宿主每轮重读 text，测试里手动调用 text() 取当前卡。
+            context(context) {
+              if (!context || typeof context.name !== 'string') throw new TypeError('context needs a name')
+              if (!Number.isFinite(context.order)) throw new TypeError('context needs a finite order')
+              promptContexts.push(context)
+              return () => {}
+            },
+            getContextOrder(name) {
+              return name === 'SUBAGENT_DELEGATION' ? 120 : 100
             }
           }
         })
@@ -334,6 +345,7 @@ async function boot(dshHome) {
     emitSession,
     toolDefs,
     promptSections,
+    promptContexts,
     route: capturedRoute,
     api,
     snapshot,
@@ -389,9 +401,11 @@ async function runFreshSuite() {
     ok(Number.isFinite(section.order), 'section order must be finite')
     ok(section.text.includes('design_memory_recall'), 'prompt should point at the recall tool')
     ok(section.text.includes('固有约定'), 'prompt should explain protected memories')
+    ok(section.text.includes('记忆索引'), 'prompt should point at the memory index card')
+    ok(section.text.includes('必须先召回'), 'prompt should make recall mandatory')
   })
 
-  await test('fresh store: GET returns ok/version 6/full envelope', async () => {
+  await test('fresh store: GET returns ok/version 7/full envelope', async () => {
     const body = await getBody()
     eq(body.ok, true, 'ok')
     eq(body.version, STORE_VERSION, 'version')
@@ -409,7 +423,7 @@ async function runFreshSuite() {
     isArray(body.meta.entryTypes, 'meta.entryTypes')
   })
 
-  await test('fresh store: memories.json created on disk with version 6', async () => {
+  await test('fresh store: memories.json created on disk with version 7', async () => {
     ok(existsSync(storeFile), 'store file was not created at ' + storeFile)
     const disk = JSON.parse(await readFile(storeFile, 'utf8'))
     eq(disk.version, STORE_VERSION, 'on-disk version')
@@ -1085,7 +1099,7 @@ async function runFreshSuite() {
     ok(relationsText.length > 0, 'suggest relations returned empty string')
   })
 
-  await test('durability: on-disk JSON parses as version 6 and matches the API', async () => {
+  await test('durability: on-disk JSON parses as version 7 and matches the API', async () => {
     const state = await getBody()
     const disk = JSON.parse(await readFile(storeFile, 'utf8'))
     eq(disk.version, STORE_VERSION, 'disk version')
@@ -1306,7 +1320,7 @@ async function runLegacySuite() {
     eq(collection.memberIds, ['mem_a', 'mem_b'], 'memberIds')
   })
 
-  await test('legacy migration: file rewritten as version 6', async () => {
+  await test('legacy migration: file rewritten as version 7', async () => {
     const disk = JSON.parse(await readFile(storeFile, 'utf8'))
     eq(disk.version, STORE_VERSION, 'on-disk version')
     eq(disk.entries.length, 4, 'on-disk entries')
@@ -1982,7 +1996,7 @@ async function runCondenseSuite() {
     const after = await stateOf()
     const refreshed = (after.entries || []).find((item) => item.id === target.id)
     eq(refreshed.content, SECOND, 'the new body is persisted')
-    ok(String((refreshed.history[0] && refreshed.history[0].note) || '').includes('正文被精简重写'), 'the history says why the body changed')
+    ok(String((refreshed.history[0] && refreshed.history[0].note) || '').includes('整理成人话三层'), 'the history says why the body changed')
   })
 
   await test('standing agreements are never rewritten', async () => {
@@ -1994,6 +2008,25 @@ async function runCondenseSuite() {
     const res = await api.post({ action: 'entry-condense', id: target.id })
     eq(res.status, 400, 'protected entries reject rewriting')
     eq(res.json.error.code, 'protected-entry', 'the refusal says why')
+  })
+
+  await test('model reasoning never becomes memory text', async () => {
+    const made = await api.post({
+      action: 'entry-save',
+      title: '推理泄漏不该入库',
+      content: '危机战区血量只配在 mission_crisis 单表，代码按 _hpPercent 换算。',
+      type: 'rule',
+      status: 'active'
+    })
+    const id = made.json.entry.id
+    llmAnswers.push('We need to produce JSON with brief, detail, deep. The user asks to organize into three layers…')
+    const res = await api.post({ action: 'entry-organize', ids: [id] })
+    eq(res.status, 200, 'organize status')
+    const after = await stateOf()
+    const entry = (after.entries || []).find((item) => item.id === id)
+    ok(Boolean(entry), 'entry still exists after the organize attempt')
+    eq(entry.content, '危机战区血量只配在 mission_crisis 单表，代码按 _hpPercent 换算。', 'content is kept when the model leaks reasoning')
+    ok(!/We need/i.test(entry.brief || ''), 'brief is not reasoning text')
   })
 
   await test('without a model rewriting is refused', async () => {
@@ -2163,6 +2196,7 @@ async function runAutoCollectionsSuite() {
 async function main() {
   ok(existsSync(PLUGIN_PATH), 'plugin not found at ' + PLUGIN_PATH)
   await runFreshSuite()
+  await runPromptIndexSuite()
   await runLegacySuite()
   await runEvolutionSuite()
   await runWorkspaceSuite()
@@ -2516,7 +2550,7 @@ async function runKnowledgeSuite() {
 
   await test('migration seeds one project node per project and exposes nodes', async () => {
     const body = await getBody()
-    eq(body.version, 6, 'store version')
+    eq(body.version, 7, 'store version')
     isArray(body.nodes, 'nodes')
     ok(body.nodes.length >= 1, 'expected at least one project node')
     const projectNode = body.nodes.find((node) => node.nodeType === 'project')
@@ -3029,5 +3063,95 @@ async function runKnowledgeSuite() {
     const afterIds = new Set((after.json.nodes || []).map((node) => node.id))
     const missing = beforeIds.filter((id) => !afterIds.has(id))
     eq(missing.length, 0, 'no exported knowledge object is lost')
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 2.11.0 prompt suite: hard recall rules (section) + dynamic memory index (context)
+// ---------------------------------------------------------------------------
+
+async function runPromptIndexSuite() {
+  const dshHome = await makeHome('prompt-index')
+  const app = await boot(dshHome)
+  const api = app.api
+  const { promptSections, promptContexts } = app
+
+  const postOk = async (body, what) => {
+    const res = await api.post(body)
+    if (res.status !== 200 || !res.json || res.json.ok !== true) {
+      fail((what || 'POST') + ' failed: HTTP ' + res.status + ' ' + brief(res.text, 400))
+    }
+    return res.json
+  }
+
+  const sectionText = promptSections.length ? String(promptSections[0].text || '') : ''
+  const readCard = () => {
+    const index = promptContexts[0]
+    if (!index) return ''
+    return typeof index.text === 'function' ? String(index.text({}) || '') : String(index.text || '')
+  }
+
+  await test('2.11.0: section hangs the recall rule on the index instead of a task category', () => {
+    eq(promptSections.length, 1, 'prompt section count')
+    ok(sectionText.includes('记忆索引'), 'section should reference the memory index')
+    ok(sectionText.includes('必须先召回'), 'section should make recall mandatory')
+    ok(sectionText.includes('要写交付物'), 'section should name the deliverable trigger')
+    ok(sectionText.includes('不必查'), 'section should keep the negative list')
+    ok(!sectionText.includes('开始一个设计任务前'), 'the soft trigger wording must be gone')
+  })
+
+  await test('2.11.0: index card is a dynamic context and stays empty for an empty store', () => {
+    eq(promptContexts.length, 1, 'prompt context count')
+    const index = promptContexts[0]
+    eq(index.name, 'design-memory:index', 'context name')
+    ok(Number.isFinite(index.order), 'context order must be finite')
+    typeOf(index.text, 'function', 'context text must be re-read each request')
+    eq(readCard(), '', 'empty store produces no card')
+  })
+
+  await test('2.11.0: index card lists live titles, counts and the protected row', async () => {
+    await postOk(
+      { action: 'entry-save', status: 'active', title: '索引卡测试·战斗', domains: ['combat'], content: '索引卡测试用：战斗组一条。' },
+      'save combat'
+    )
+    await postOk(
+      { action: 'entry-save', status: 'active', title: '索引卡测试·经济', domains: ['economy'], content: '索引卡测试用：经济组一条。' },
+      'save economy'
+    )
+    const guarded = await postOk(
+      { action: 'entry-save', status: 'active', title: '索引卡测试·固有约定', domains: ['tech'], content: '索引卡测试用：这条是固有约定。' },
+      'save guarded'
+    )
+    await postOk({ action: 'entry-protect', id: guarded.entry.id, level: 'protected' }, 'protect guarded')
+    const card = readCard()
+    ok(card.startsWith('记忆索引（3 条已生效'), 'card header counts live entries: ' + brief(card, 80))
+    ok(card.includes('★ 固有约定：'), 'protected memories get their own row')
+    ok(card.includes('索引卡测试·固有约定'), 'the protected title is listed')
+    ok(card.includes('索引卡测试·战斗'), 'group row lists the combat title')
+    ok(card.length < 960, 'card stays inside the char budget, got ' + card.length)
+    ok(!card.includes('design_memory_search'), 'a short card needs no "look the rest up" line')
+  })
+
+  await test('2.11.0: a 32-memory library still fits the 600-token budget', async () => {
+    const domains = ['combat', 'economy', 'event', 'uiux', 'tech', 'level']
+    for (let i = 0; i < 29; i++) {
+      await postOk(
+        {
+          action: 'entry-save',
+          status: 'active',
+          title: '预算测试条目' + (i + 1) + '：一条很长很长的记忆标题用来占位',
+          domains: [domains[i % domains.length]],
+          content: '预算测试用正文 ' + i
+        },
+        'save bulk ' + i
+      )
+    }
+    const card = readCard()
+    ok(card.startsWith('记忆索引（32 条已生效'), 'card header counts 32 live entries: ' + brief(card, 80))
+    const approxTokens = Math.ceil(card.length / 1.6)
+    ok(approxTokens < 600, '32 memories stay under 600 tokens, got ≈' + approxTokens)
+    ok(card.includes('★ 固有约定：'), 'the protected row survives trimming')
+    ok(card.includes('索引卡测试·固有约定'), 'a protected entry is never dropped')
+    ok(card.includes('design_memory_search'), 'a trimmed card tells the model how to see the rest')
   })
 }

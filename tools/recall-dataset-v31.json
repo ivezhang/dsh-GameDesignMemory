@@ -1,0 +1,722 @@
+{
+  "name": "知微 3.1 召回评测集（隔离合成样例）",
+  "version": 1,
+  "note": "样例只用于隔离评测、回归与回归对比，不写入真实项目库。每条答案由 expected/acceptable id 人工标注。",
+  "spaceId": "eval",
+  "lexicon": [
+    { "term": "抽蛋", "alias": "机体抽取" }
+  ],
+  "entries": [
+    {
+      "id": "config_cooling",
+      "title": "冷却配置字段 cooldownMs 现行规则",
+      "brief": "冷却配置字段 cooldownMs 单位为毫秒；默认 10000，上限 60000；修改后按技能 ID 生效。",
+      "content": "现行冷却配置表的字段定义：cooldownMs 为整数毫秒，默认值 10000，字段上限 60000，必须大于 0。修改配置后按技能 ID 覆盖默认值。",
+      "deep": "修改冷却配置时先在技能表确认 skillId，再只改 cooldownMs；不要改逻辑代码。",
+      "type": "rule",
+      "status": "active",
+      "domains": ["combat", "tech"],
+      "tags": ["冷却", "配置", "字段", "cooldownMs"],
+      "facts": [
+        { "label": "字段", "value": "cooldownMs" },
+        { "label": "单位", "value": "毫秒" },
+        { "label": "默认", "value": "10000" },
+        { "label": "上限", "value": "60000" }
+      ],
+      "evidence": [
+        { "id": "ev_cfg_1", "content": "技能表 cooldownMs 列注释：毫秒，默认 10000，上限 60000。", "filePath": "配置表/SkillConfig.csv", "locator": "row 3", "evidenceType": "behavior" },
+        { "id": "ev_cfg_2", "content": "配置检查脚本校验 cooldownMs > 0 且 <= 60000。", "filePath": "tools/check_skill_config.lua", "locator": "line 28", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "冷却配置字段 cooldownMs", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-11-20T03:00:00.000Z" },
+        { "version": 2, "title": "冷却配置字段 cooldownMs 现行规则", "changeType": "refine", "changeReason": "补充默认值与上限", "createdAt": "2026-12-14T05:00:00.000Z" },
+        { "version": 3, "title": "冷却配置字段 cooldownMs 现行规则", "changeType": "refine", "changeReason": "确认按技能 ID 覆盖", "createdAt": "2026-12-21T08:00:00.000Z" }
+      ],
+      "sourceVersion": "skill-cfg-20261221",
+      "protectionLevel": "normal",
+      "createdAt": "2026-11-20T03:00:00.000Z",
+      "updatedAt": "2026-12-21T08:00:00.000Z"
+    },
+    {
+      "id": "config_field",
+      "title": "机体升级表字段定义与默认值",
+      "brief": "levelCost 表示当前等级升到下一级的金币消耗；默认值 100，字段上限 99999。",
+      "content": "机体升级表包含 level、levelCost、starCore 三个字段。levelCost 默认值 100，字段定义要求正整数，上限 99999；starCore 默认 0。",
+      "deep": "字段定义变更要同步 Luban schema 与校验工具。",
+      "type": "rule",
+      "status": "active",
+      "domains": ["growth", "tech"],
+      "tags": ["机体升级", "字段定义", "默认值"],
+      "facts": [
+        { "label": "字段", "value": "levelCost" },
+        { "label": "默认值", "value": "100" },
+        { "label": "上限", "value": "99999" }
+      ],
+      "evidence": [
+        { "id": "ev_field_1", "content": "机体升级表 levelCost 注释：默认 100，最大 99999。", "filePath": "配置表/BodyUpgrade.csv", "locator": "header", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "机体升级表字段定义", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-12-02T02:00:00.000Z" }
+      ],
+      "sourceVersion": "body-upgrade-20261202",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-02T02:00:00.000Z",
+      "updatedAt": "2026-12-02T02:00:00.000Z"
+    },
+    {
+      "id": "config_rule",
+      "title": "机体升级资源消耗现行规则",
+      "brief": "机体升级消耗金币与星核，品质越高成长系数越大。",
+      "content": "机体升级资源消耗规则：每次升级消耗金币 levelCost 与星核 starCore；品质越高，成长系数越大。现行规则以配置表为准。",
+      "deep": "",
+      "type": "rule",
+      "status": "active",
+      "domains": ["growth", "economy"],
+      "tags": ["机体升级", "资源", "金币", "星核"],
+      "facts": [
+        { "label": "资源", "value": "金币、星核" },
+        { "label": "品质影响", "value": "成长系数递增" }
+      ],
+      "evidence": [
+        { "id": "ev_rule_1", "content": "升级结算同时扣除金币与星核。", "filePath": "design/机体养成.md", "locator": "升级规则", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "机体升级资源消耗规则", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-12-03T02:00:00.000Z" }
+      ],
+      "sourceVersion": "design-20261203",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-03T02:00:00.000Z",
+      "updatedAt": "2026-12-03T02:00:00.000Z"
+    },
+    {
+      "id": "config_constraint",
+      "title": "奖励表 itemId 外键关联 item_config 主键",
+      "brief": "奖励表 itemId 是外键，引用 item_config 的 itemId 主键；禁止填抽象标记。",
+      "content": "配置表主键与外键约束：item_config 以 itemId 为主键；奖励表 itemId 为外键，只能引用 item_config 中已存在的有效道具 ID，禁止直接填 PLACEHOLDER 等抽象标记。",
+      "deep": "导出前门禁会检查奖励表外键孤儿行。",
+      "type": "reference",
+      "status": "active",
+      "domains": ["tech", "economy"],
+      "tags": ["itemId", "外键", "主键", "item_config"],
+      "facts": [
+        { "label": "主键", "value": "item_config.itemId" },
+        { "label": "外键", "value": "reward.itemId" }
+      ],
+      "evidence": [
+        { "id": "ev_fk_1", "content": "奖励表 itemId 必须存在于 item_config。", "filePath": "tools/gen.bat", "locator": "foreign-key-check", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "奖励表 itemId 外键约束", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-12-05T02:00:00.000Z" }
+      ],
+      "sourceVersion": "tool-20261205",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-05T02:00:00.000Z",
+      "updatedAt": "2026-12-05T02:00:00.000Z"
+    },
+    {
+      "id": "config_metric",
+      "title": "L10 升级消耗数值口径",
+      "brief": "L10 单级升级消耗 14900 金币与 120 星核。",
+      "content": "L10 升级消耗数值口径：单级金币 14900、星核 120；该口径用于校验成长曲线 L10 的期望耗时。",
+      "deep": "",
+      "type": "metric",
+      "status": "active",
+      "domains": ["growth", "economy"],
+      "tags": ["L10", "升级消耗", "数值"],
+      "facts": [
+        { "label": "金币", "value": "14900" },
+        { "label": "星核", "value": "120" }
+      ],
+      "evidence": [
+        { "id": "ev_metric_1", "content": "L10 期望金币消耗 14900。", "filePath": "analysis/成长曲线.csv", "locator": "row 41", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "L10 升级消耗数值口径", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-12-06T02:00:00.000Z" }
+      ],
+      "sourceVersion": "curve-20261206",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-06T02:00:00.000Z",
+      "updatedAt": "2026-12-06T02:00:00.000Z"
+    },
+    {
+      "id": "protected_backup",
+      "title": "固有约定：修改任何配置前先备份",
+      "brief": "修改配置表或字段前必须先备份，并在修改后复跑门禁校验。",
+      "content": "固有约定：修改任何配置或字段前先留存备份；修改后复跑配置门禁，确认主外键与字段约束仍通过。",
+      "deep": "这条是用户长期约定，不能被普通配置检索覆盖或降权。",
+      "type": "convention",
+      "status": "active",
+      "domains": ["tech"],
+      "tags": ["配置", "备份", "固有约定"],
+      "facts": [{ "label": "动作", "value": "修改前先备份" }],
+      "evidence": [
+        { "id": "ev_prot_1", "content": "用户明确约定：改配置前先备份。", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "修改配置前先备份", "changeType": "create", "changeReason": "用户约定", "createdAt": "2026-11-01T02:00:00.000Z" }
+      ],
+      "sourceVersion": "user-20261101",
+      "protectionLevel": "protected",
+      "createdAt": "2026-11-01T02:00:00.000Z",
+      "updatedAt": "2026-11-01T02:00:00.000Z"
+    },
+    {
+      "id": "protected_unrelated",
+      "title": "固有约定：季度汇报统一模板与配色",
+      "brief": "季度汇报使用蓝白模板，结论先行。",
+      "content": "季度汇报统一使用蓝白模板与结论先行的结构；与功能配置无关。",
+      "deep": "",
+      "type": "convention",
+      "status": "active",
+      "domains": ["operation"],
+      "tags": ["汇报", "模板"],
+      "facts": [],
+      "evidence": [{ "id": "ev_prot_2", "content": "季度汇报模板约定。", "evidenceType": "statement" }],
+      "versions": [],
+      "sourceVersion": "user-20261101",
+      "protectionLevel": "protected",
+      "createdAt": "2026-11-01T02:00:00.000Z",
+      "updatedAt": "2026-11-01T02:00:00.000Z"
+    },
+    {
+      "id": "d_history_plan",
+      "title": "示例系统玩法历史方案：冷却方案取舍记录",
+      "brief": "历史方案比较即时冷却与蓄力冷却，最终倾向即时冷却以保证连续手感。",
+      "content": "示例系统玩法历史方案记录冷却方案的两版取舍：即时冷却操作连续，蓄力冷却策略性强但打断节奏；当时的设计经验是优先保证战斗手感。",
+      "deep": "复盘时不要只引用最终选择，还要说明被否决方案的原因。",
+      "type": "proposal",
+      "status": "active",
+      "domains": ["combat", "growth"],
+      "tags": ["示例系统", "冷却", "历史方案", "玩法", "取舍"],
+      "facts": [
+        { "label": "方案", "value": "即时冷却 / 蓄力冷却" },
+        { "label": "取舍", "value": "连续手感优先" }
+      ],
+      "evidence": [
+        { "id": "ev_hist_1", "content": "第一版即时冷却，第三版蓄力冷却，历史讨论记录。", "evidenceType": "statement" },
+        { "id": "ev_hist_2", "content": "原型试玩反馈：蓄力冷却打断节奏。", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "冷却方案讨论", "changeType": "create", "changeReason": "历史方案记录", "createdAt": "2026-11-15T03:00:00.000Z" }
+      ],
+      "sourceVersion": "design-history-20261115",
+      "protectionLevel": "normal",
+      "createdAt": "2026-11-15T03:00:00.000Z",
+      "updatedAt": "2026-12-10T03:00:00.000Z"
+    },
+    {
+      "id": "d_principle",
+      "title": "战斗玩法设计原则：BPM→GCD→资源预算",
+      "brief": "战斗玩法设计先定 BPM，再定 GCD，最后分配资源预算。",
+      "content": "战斗玩法设计原则：先确定战斗节奏 BPM，再确定公共冷却 GCD，最后按循环分配资源预算。新玩法设计应遵循这条顺序。",
+      "deep": "设计原则用于约束新玩法，不替代具体系统的现行规则。",
+      "type": "principle",
+      "status": "active",
+      "domains": ["combat", "economy"],
+      "tags": ["战斗", "玩法", "设计原则", "BPM", "GCD"],
+      "facts": [
+        { "label": "顺序", "value": "BPM → GCD → 资源预算" }
+      ],
+      "evidence": [
+        { "id": "ev_prin_1", "content": "战斗节奏三定法：BPM→GCD→资源预算。", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "战斗节奏三定法", "changeType": "create", "changeReason": "经验沉淀", "createdAt": "2026-11-18T03:00:00.000Z" }
+      ],
+      "sourceVersion": "method-20261118",
+      "protectionLevel": "normal",
+      "createdAt": "2026-11-18T03:00:00.000Z",
+      "updatedAt": "2026-12-12T03:00:00.000Z"
+    },
+    {
+      "id": "d_retro",
+      "title": "示例弹射玩法玩法冷却设计的复盘经验",
+      "brief": "示例弹射玩法冷却方案被否决后改为能量条，复盘经验是连续释放手感更好。",
+      "content": "周末活动示例弹射玩法玩法原定冷却方案，试玩后否决，改为能量条累计释放。复盘经验：高频玩法优先连续手感；被否决原因是冷却等待打断输出节奏。",
+      "deep": "同类玩法设计优先复用能量条方案；引用时说明旧冷却方案已否决。",
+      "type": "retro",
+      "status": "active",
+      "domains": ["combat", "event"],
+      "tags": ["示例弹射玩法", "玩法", "冷却", "复盘", "经验"],
+      "facts": [
+        { "label": "结论", "value": "冷却方案改为能量条" },
+        { "label": "原因", "value": "减少等待、连续手感" }
+      ],
+      "evidence": [
+        { "id": "ev_retro_1", "content": "试玩后决定取消冷却，改能量条。", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "示例弹射玩法冷却方案复盘", "changeType": "create", "changeReason": "活动复盘", "createdAt": "2026-12-01T03:00:00.000Z" }
+      ],
+      "sourceVersion": "retro-20261201",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-01T03:00:00.000Z",
+      "updatedAt": "2026-12-13T03:00:00.000Z"
+    },
+    {
+      "id": "p_rule",
+      "title": "玩家无法领取奖励的系统机制",
+      "brief": "奖励领取要求背包有空位且活动期未结束；不满足时活动结束后 24 小时内邮件补发。",
+      "content": "奖励领取系统机制：玩家点击领取时检查背包空位与活动期；背包满或活动结束会失败。满足条件的未领奖励由邮件补发，补发时限为活动结束后 24 小时内。",
+      "deep": "处理玩家反馈先检查活动期、背包空位和邮件补发记录。",
+      "type": "rule",
+      "status": "active",
+      "domains": ["uiux", "economy"],
+      "tags": ["玩家", "奖励", "领取", "系统机制", "邮件补发"],
+      "facts": [
+        { "label": "条件", "value": "背包空位 + 活动期内" },
+        { "label": "兜底", "value": "邮件补发 24 小时" }
+      ],
+      "evidence": [
+        { "id": "ev_player_1", "content": "奖励领取检查背包空位与活动期。", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "奖励领取机制", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-12-07T03:00:00.000Z" }
+      ],
+      "sourceVersion": "design-20261207",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-07T03:00:00.000Z",
+      "updatedAt": "2026-12-07T03:00:00.000Z"
+    },
+    {
+      "id": "p_process",
+      "title": "奖励客诉历史处理流程：先查领取记录再补发",
+      "brief": "玩家奖励客诉先查活动期与背包空位，再查邮件补发记录，确认漏发后 24 小时内补发。",
+      "content": "奖励客诉历史处理流程：第一步核对玩家领取记录与活动期；第二步检查背包是否已满；第三步查邮件补发记录；确认漏发后在 24 小时内补发。",
+      "deep": "处理玩家问题不要直接补发，先核对记录，避免重复发放。",
+      "type": "process",
+      "status": "active",
+      "domains": ["uiux", "operation"],
+      "tags": ["玩家", "客诉", "奖励", "历史处理"],
+      "facts": [
+        { "label": "步骤", "value": "查领取记录 → 查背包 → 查补发" }
+      ],
+      "evidence": [
+        { "id": "ev_proc_1", "content": "历史客诉处理流程：先查记录再补发。", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "奖励客诉处理流程", "changeType": "create", "changeReason": "流程沉淀", "createdAt": "2026-12-08T03:00:00.000Z" }
+      ],
+      "sourceVersion": "ops-20261208",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-08T03:00:00.000Z",
+      "updatedAt": "2026-12-08T03:00:00.000Z"
+    },
+    {
+      "id": "p_known",
+      "title": "已知问题：移动端 旧版领取按钮无响应",
+      "brief": "移动端 1.3.3 及以下领取按钮无响应，升级到 1.3.4 后修复。",
+      "content": "已知问题：移动端 1.3.3 及以下版本点击领取按钮无响应，根因是旧事件表未注册；1.3.4 已修复。历史处理方式是引导升级。",
+      "deep": "玩家仍反馈无响应时，先确认客户端版本是否低于 1.3.4。",
+      "type": "retro",
+      "status": "active",
+      "domains": ["uiux", "tech"],
+      "tags": ["移动端", "领取按钮", "无响应", "已知问题", "玩家"],
+      "facts": [
+        { "label": "影响版本", "value": "移动端 <= 1.3.3" },
+        { "label": "修复版本", "value": "1.3.4" }
+      ],
+      "evidence": [
+        { "id": "ev_ios_1", "content": "移动端 旧版领取按钮事件未注册。", "filePath": "client/ButtonBinder.cs", "locator": "line 88", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "移动端 领取按钮无响应", "changeType": "create", "changeReason": "问题复盘", "createdAt": "2026-12-09T03:00:00.000Z" }
+      ],
+      "sourceVersion": "client-1.3.4",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-09T03:00:00.000Z",
+      "updatedAt": "2026-12-16T03:00:00.000Z"
+    },
+    {
+      "id": "o_event",
+      "title": "节日商店活动历史：终极皮肤箱九改六",
+      "brief": "历史活动将终极皮肤箱从九箱改为六箱，保留第一套与第三套，移除第二套。",
+      "content": "节日商店历史活动投放：终极皮肤箱九改六，保留第一套与第三套（含金龙），移除第二套三箱。活动经济价值锚定节日限定皮肤。",
+      "deep": "复刻该活动时不要恢复已移除的第二套三箱。",
+      "type": "decision",
+      "status": "active",
+      "domains": ["event", "operation", "economy"],
+      "tags": ["节日", "徽章店", "活动", "历史活动", "投放规则"],
+      "facts": [
+        { "label": "箱数", "value": "九改六" },
+        { "label": "移除", "value": "第二套三箱" }
+      ],
+      "evidence": [
+        { "id": "ev_event_1", "content": "终极皮肤箱保留第一套和原第三套，移除第二套。", "filePath": "design/节日活动.md", "locator": "徽章店", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "节日商店终极皮肤箱", "changeType": "create", "changeReason": "活动决策", "createdAt": "2026-12-04T03:00:00.000Z" }
+      ],
+      "sourceVersion": "activity-20261204",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-04T03:00:00.000Z",
+      "updatedAt": "2026-12-19T03:00:00.000Z"
+    },
+    {
+      "id": "o_value",
+      "title": "活动礼包经济价值与投放规则",
+      "brief": "活动礼包每期投放不超过 2 个付费档，长期资源价值锚定 149 元档。",
+      "content": "活动礼包投放规则：每期商详页最多 2 个付费档；长期经济价值按 149 元档锚定；不得投放影响长期资源价值的无限购礼包。",
+      "deep": "评估活动礼包先看付费档数量、限购和长期资源价值锚点。",
+      "type": "metric",
+      "status": "active",
+      "domains": ["event", "economy", "monetization"],
+      "tags": ["活动礼包", "投放规则", "经济价值", "长期资源价值"],
+      "facts": [
+        { "label": "付费档上限", "value": "2 个/期" },
+        { "label": "价值锚点", "value": "149 元档" }
+      ],
+      "evidence": [
+        { "id": "ev_val_1", "content": "礼包投放与长期资源价值评估口径。", "filePath": "design/商业化口径.md", "locator": "礼包", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "活动礼包经济价值与投放规则", "changeType": "create", "changeReason": "商业化口径", "createdAt": "2026-12-10T04:00:00.000Z" }
+      ],
+      "sourceVersion": "biz-20261210",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-10T04:00:00.000Z",
+      "updatedAt": "2026-12-10T04:00:00.000Z"
+    },
+    {
+      "id": "o_retro",
+      "title": "促销季历史活动投放复盘：放回抽取导致重复档位",
+      "brief": "促销季活动投放曾采用放回抽取，同一轮可重复出现相同档位，后续改为不放回。",
+      "content": "促销季历史活动复盘：商店翻牌采用放回抽取，导致同一轮重复抽到相同档位；后续活动投放改为不放回抽取，并复核经济价值。",
+      "deep": "历史活动经验只适用于说明过去口径；新活动不要默认沿用放回抽取。",
+      "type": "retro",
+      "status": "active",
+      "domains": ["event", "economy", "operation"],
+      "tags": ["促销季", "历史活动", "活动投放", "经验", "经济价值"],
+      "facts": [
+        { "label": "旧口径", "value": "放回抽取" },
+        { "label": "新口径", "value": "不放回抽取" }
+      ],
+      "evidence": [
+        { "id": "ev_oretro_1", "content": "促销季翻牌为放回抽取，可重复档位。", "filePath": "analysis/促销季复盘.md", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "促销季活动投放复盘", "changeType": "create", "changeReason": "活动复盘", "createdAt": "2026-12-11T04:00:00.000Z" }
+      ],
+      "sourceVersion": "retro-blackfriday",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-11T04:00:00.000Z",
+      "updatedAt": "2026-12-17T04:00:00.000Z"
+    },
+    {
+      "id": "doc_decision",
+      "title": "示例系统系统认知：机体获取与保底历史决策",
+      "brief": "示例系统系统认知：前 3 抽固定品质，第 10 抽保底并清零；历史上曾采用 80 抽保底。",
+      "content": "示例系统系统认知：机体获取现行规则为前 3 抽固定品质、第 10 抽保底并清零计数；历史决策曾采用 80 抽保底。系统认知与历史决策应分开标注。",
+      "deep": "策划案引用历史决策时必须注明是否为现行口径；80 抽保底已经废止。",
+      "type": "decision",
+      "status": "active",
+      "domains": ["growth", "economy", "combat"],
+      "tags": ["示例系统", "系统认知", "历史决策", "保底", "策划案"],
+      "facts": [
+        { "label": "现行", "value": "前 3 抽固定品质；第 10 抽保底清零" },
+        { "label": "历史", "value": "80 抽保底（已废止）" }
+      ],
+      "evidence": [
+        { "id": "ev_doc_1", "content": "示例系统当前设计口径与历史 80 抽保底记录。", "filePath": "design/示例系统系统认知.md", "locator": "保底", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "示例系统机体获取", "changeType": "create", "changeReason": "首次记录", "createdAt": "2026-12-12T04:00:00.000Z" },
+        { "version": 2, "title": "示例系统系统认知", "changeType": "refine", "changeReason": "区分现行与历史口径", "createdAt": "2026-12-20T04:00:00.000Z" }
+      ],
+      "sourceVersion": "design-20261220",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-12T04:00:00.000Z",
+      "updatedAt": "2026-12-20T04:00:00.000Z"
+    },
+    {
+      "id": "doc_norm",
+      "title": "活动文档写作规范：只写做什么、章节加通俗叫法",
+      "brief": "活动文档只写做什么，章节名加通俗叫法，按级别做父记录。",
+      "content": "活动文档写作规范：只写做什么，不写实现过程；章节标题增加通俗叫法；礼包按级别建立父记录。文档规范适用于活动策划案。",
+      "deep": "写活动策划案时不要使用内部黑话当章节名。",
+      "type": "process",
+      "status": "active",
+      "domains": ["operation", "tech"],
+      "tags": ["活动文档", "写作规范", "文档规范", "策划案"],
+      "facts": [
+        { "label": "写法", "value": "只写做什么" },
+        { "label": "章节", "value": "加通俗叫法" }
+      ],
+      "evidence": [
+        { "id": "ev_norm_1", "content": "活动文档只写做什么，章节加通俗叫法。", "filePath": "design/活动文档写法.md", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "活动文档写作规范", "changeType": "create", "changeReason": "写作规范沉淀", "createdAt": "2026-12-13T04:00:00.000Z" }
+      ],
+      "sourceVersion": "writing-20261213",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-13T04:00:00.000Z",
+      "updatedAt": "2026-12-13T04:00:00.000Z"
+    },
+    {
+      "id": "doc_handover",
+      "title": "系统交接摘要模板：概况、现行规则、未完成工作、已知风险",
+      "brief": "交接摘要包含系统概况、当前生效规则、设计约束、最近修改、相关文件、未完成工作与已知风险。",
+      "content": "系统交接摘要模板：系统概况、当前生效规则、重要设计约束、最近修改记录、相关文件、未完成工作、已知风险。生成交接摘要时只引用现行知识并标注风险。",
+      "deep": "交接摘要用于新会话恢复；不要包含已否决方案作为现行规则。",
+      "type": "process",
+      "status": "active",
+      "domains": ["tech", "operation"],
+      "tags": ["交接摘要", "文档规范", "系统概况", "已知风险"],
+      "facts": [
+        { "label": "结构", "value": "概况 / 规则 / 约束 / 修改 / 文件 / 未完成 / 风险" }
+      ],
+      "evidence": [
+        { "id": "ev_hand_1", "content": "交接摘要字段清单。", "filePath": "design/交接模板.md", "evidenceType": "statement" }
+      ],
+      "versions": [
+        { "version": 1, "title": "系统交接摘要模板", "changeType": "create", "changeReason": "模板沉淀", "createdAt": "2026-12-14T04:00:00.000Z" }
+      ],
+      "sourceVersion": "template-20261214",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-14T04:00:00.000Z",
+      "updatedAt": "2026-12-14T04:00:00.000Z"
+    },
+    {
+      "id": "fix_bug",
+      "title": "修复存档写不上 bug：demo_module 驱逐迁移堵在 savedata",
+      "brief": "存档写不上根因是 demo_module 驱逐迁移占用 savedata 关键路径，双写被永久跳过；修复为异步重试。",
+      "content": "修复存档写不上的故障排查：根因是 demo_module 驱逐迁移堵在 savedata 同步关键路径，双写可被永久跳过。修复方案是迁移异步化并在写失败时重试。",
+      "deep": "回归验证要模拟驱逐迁移与存档双写并发，确认 savedata 不再永久跳过。",
+      "type": "retro",
+      "status": "active",
+      "domains": ["tech", "level"],
+      "tags": ["存档", "bug", "故障排查", "savedata", "修复"],
+      "facts": [
+        { "label": "根因", "value": "驱逐迁移阻塞 savedata" },
+        { "label": "修复", "value": "异步重试" }
+      ],
+      "evidence": [
+        { "id": "ev_bug_1", "content": "存档写不上复现日志：savedata 被驱逐迁移阻塞。", "filePath": "logs/save-error.log", "locator": "line 42", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "存档写不上故障复盘", "changeType": "create", "changeReason": "修复复盘", "createdAt": "2026-12-15T04:00:00.000Z" }
+      ],
+      "sourceVersion": "fix-20261215",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-15T04:00:00.000Z",
+      "updatedAt": "2026-12-15T04:00:00.000Z"
+    },
+    {
+      "id": "fix_impl",
+      "title": "奖励配置 PLACEHOLDER 标记导致发放报错：实现修复",
+      "brief": "奖励发放报错根因是代码实现未识别 PLACEHOLDER 抽象标记；修复为按 itemId 校验有效道具。",
+      "content": "奖励发放报错排查：奖励配置直接填了 PLACEHOLDER 抽象标记，代码实现解析失败。修复方案是在奖励校验阶段按 itemId 查询 item_config，并拒绝未映射的抽象标记。",
+      "deep": "排查同类报错时检查奖励表 itemId 是否存在且不是抽象标记。",
+      "type": "reference",
+      "status": "active",
+      "domains": ["tech", "economy"],
+      "tags": ["奖励", "发放", "报错", "实现", "修复", "PLACEHOLDER"],
+      "facts": [
+        { "label": "根因", "value": "PLACEHOLDER 不在 item_config" },
+        { "label": "修复", "value": "校验有效 itemId" }
+      ],
+      "evidence": [
+        { "id": "ev_impl_1", "content": "奖励发放失败日志：未知 item PLACEHOLDER。", "filePath": "logs/reward-error.log", "locator": "line 17", "evidenceType": "behavior" }
+      ],
+      "versions": [
+        { "version": 1, "title": "奖励发放报错修复", "changeType": "create", "changeReason": "问题解决记录", "createdAt": "2026-12-16T04:00:00.000Z" }
+      ],
+      "sourceVersion": "fix-20261216",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-16T04:00:00.000Z",
+      "updatedAt": "2026-12-16T04:00:00.000Z"
+    },
+    {
+      "id": "f_rule_a",
+      "title": "保底抽取规则说明 A",
+      "brief": "保底抽取规则说明 A：每 10 抽触发保底并清零计数。",
+      "content": "保底抽取规则说明 A：每 10 抽触发保底并清零计数，自然出史诗也会重置。",
+      "deep": "",
+      "type": "rule",
+      "status": "active",
+      "domains": ["economy"],
+      "tags": ["保底", "抽取规则"],
+      "facts": [],
+      "evidence": [{ "id": "ev_a", "content": "保底抽取规则说明 A 原文。", "evidenceType": "statement" }],
+      "versions": [],
+      "sourceVersion": "a-20261218",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-18T04:00:00.000Z",
+      "updatedAt": "2026-12-22T04:00:00.000Z"
+    },
+    {
+      "id": "f_rule_b",
+      "title": "保底抽取规则说明 B",
+      "brief": "保底抽取规则说明 B：每 10 抽触发保底并清零计数。",
+      "content": "保底抽取规则说明 B：每 10 抽触发保底并清零计数，自然出史诗也会重置。",
+      "deep": "",
+      "type": "rule",
+      "status": "active",
+      "domains": ["economy"],
+      "tags": ["保底", "抽取规则"],
+      "facts": [],
+      "evidence": [{ "id": "ev_b", "content": "保底抽取规则说明 B 原文。", "evidenceType": "statement" }],
+      "versions": [],
+      "sourceVersion": "b-20261217",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-17T04:00:00.000Z",
+      "updatedAt": "2026-12-17T04:00:00.000Z"
+    },
+    {
+      "id": "rel_confirmed",
+      "title": "能量条累计阈值与强化触发",
+      "brief": "能量条累计到 100 触发强化；未达到阈值时继续累计。",
+      "content": "能量条累计阈值：达到 100 时触发强化状态并清空能量；阈值配置为 100。",
+      "deep": "",
+      "type": "rule",
+      "status": "active",
+      "domains": ["combat"],
+      "tags": ["能量条", "阈值", "强化"],
+      "facts": [{ "label": "阈值", "value": "100" }],
+      "evidence": [{ "id": "ev_energy", "content": "能量条满 100 触发强化。", "evidenceType": "statement" }],
+      "versions": [],
+      "sourceVersion": "energy-20261212",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-12T06:00:00.000Z",
+      "updatedAt": "2026-12-12T06:00:00.000Z"
+    },
+    {
+      "id": "rel_suggested_target",
+      "title": "镜头震动参数设置",
+      "brief": "命中时镜头震动幅度 0.2、持续 80 毫秒。",
+      "content": "镜头震动表现参数，与检索问题没有直接关系。",
+      "deep": "",
+      "type": "reference",
+      "status": "active",
+      "domains": ["uiux"],
+      "tags": ["镜头", "震动"],
+      "facts": [],
+      "evidence": [],
+      "versions": [],
+      "sourceVersion": "v1",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-10T06:00:00.000Z",
+      "updatedAt": "2026-12-10T06:00:00.000Z"
+    },
+    {
+      "id": "rel_rejected_target",
+      "title": "音频总线音量默认值",
+      "brief": "BGM 总线默认 -6dB，音效总线默认 -3dB。",
+      "content": "音频总线配置默认值，与检索问题没有直接关系。",
+      "deep": "",
+      "type": "reference",
+      "status": "active",
+      "domains": ["tech"],
+      "tags": ["音频", "默认值"],
+      "facts": [],
+      "evidence": [],
+      "versions": [],
+      "sourceVersion": "v1",
+      "protectionLevel": "normal",
+      "createdAt": "2026-12-10T06:00:00.000Z",
+      "updatedAt": "2026-12-10T06:00:00.000Z"
+    },
+    {
+      "id": "old_pending",
+      "title": "旧冷却配置字段 cooldownSec 草稿",
+      "brief": "未确认草稿：旧冷却配置字段 cooldownSec 为秒。",
+      "content": "冷却配置字段 cooldownSec 旧草稿，未生效，不应召回。",
+      "deep": "",
+      "type": "rule",
+      "status": "pending",
+      "domains": ["combat", "tech"],
+      "tags": ["冷却", "配置", "cooldownSec"],
+      "facts": [],
+      "evidence": [],
+      "versions": [],
+      "sourceVersion": "old-draft",
+      "protectionLevel": "normal",
+      "createdAt": "2026-11-01T06:00:00.000Z",
+      "updatedAt": "2026-11-01T06:00:00.000Z"
+    },
+    {
+      "id": "old_expired",
+      "title": "旧冷却配置字段 cooldownSec（已过期）",
+      "brief": "已过期口径：旧冷却配置字段 cooldownSec 单位为秒。",
+      "content": "旧冷却配置字段 cooldownSec 于 2020 年已过期，不应召回。",
+      "deep": "",
+      "type": "rule",
+      "status": "active",
+      "domains": ["combat", "tech"],
+      "tags": ["冷却", "配置", "cooldownSec"],
+      "facts": [],
+      "evidence": [],
+      "versions": [],
+      "sourceVersion": "expired",
+      "validFrom": "2019-01-01T00:00:00.000Z",
+      "validTo": "2020-01-01T00:00:00.000Z",
+      "protectionLevel": "normal",
+      "createdAt": "2019-01-01T06:00:00.000Z",
+      "updatedAt": "2020-01-01T06:00:00.000Z"
+    },
+    {
+      "id": "old_deprecated",
+      "title": "废弃冷却规则：冷却固定 5 秒",
+      "brief": "已废弃的冷却规则：冷却固定 5 秒；仅历史模式可查看。",
+      "content": "废弃冷却规则：冷却固定 5 秒，已被现行冷却配置字段规则替代，仅在历史模式中展示。",
+      "deep": "历史版本：冷却固定 5 秒已被替代。",
+      "type": "rule",
+      "status": "deprecated",
+      "domains": ["combat"],
+      "tags": ["冷却", "废弃", "5 秒"],
+      "facts": [],
+      "evidence": [],
+      "versions": [
+        { "version": 1, "title": "冷却固定 5 秒", "changeType": "create", "changeReason": "旧规则", "createdAt": "2019-02-01T06:00:00.000Z" },
+        { "version": 2, "title": "废弃冷却规则", "changeType": "deprecate", "changeReason": "被现行冷却配置替代", "createdAt": "2026-11-01T06:00:00.000Z" }
+      ],
+      "sourceVersion": "deprecated-20261101",
+      "validFrom": "2019-02-01T00:00:00.000Z",
+      "validTo": "2026-11-01T00:00:00.000Z",
+      "protectionLevel": "normal",
+      "createdAt": "2019-02-01T06:00:00.000Z",
+      "updatedAt": "2026-11-01T06:00:00.000Z"
+    }
+  ],
+  "relations": [
+    { "id": "rel_ok", "sourceType": "memory", "sourceId": "d_history_plan", "targetType": "memory", "targetId": "rel_confirmed", "relationType": "references", "status": "confirmed", "confidence": 0.9 },
+    { "id": "rel_suggested", "sourceType": "memory", "sourceId": "d_history_plan", "targetType": "memory", "targetId": "rel_suggested_target", "relationType": "related_to", "status": "suggested", "confidence": 0.5 },
+    { "id": "rel_rejected", "sourceType": "memory", "sourceId": "d_history_plan", "targetType": "memory", "targetId": "rel_rejected_target", "relationType": "references", "status": "rejected", "confidence": 0.2 }
+  ],
+  "feedback": [
+    { "id": "fb_a_1", "entryId": "f_rule_a", "signal": "wrong", "daysAgo": 2, "query": "保底抽取规则说明" },
+    { "id": "fb_b_1", "entryId": "f_rule_b", "signal": "useful", "daysAgo": 1, "query": "保底抽取规则说明" },
+    { "id": "fb_b_2", "entryId": "f_rule_b", "signal": "useful", "daysAgo": 2, "query": "保底抽取规则说明" }
+  ],
+  "queries": [
+    { "id": "q01", "query": "修改冷却配置会涉及哪些字段", "taskType": "config", "expected": ["config_cooling"], "acceptable": ["protected_backup"], "forbidden": ["old_pending", "old_expired", "protected_unrelated"], "note": "配置策略 + 字段定义/默认值" },
+    { "id": "q02", "query": "核对机体升级表的字段定义与默认值", "taskType": "config", "expected": ["config_field"], "acceptable": ["config_rule"], "forbidden": [], "note": "字段/默认值优先" },
+    { "id": "q03", "query": "奖励表 itemId 外键关联哪张主键", "taskType": "config", "expected": ["config_constraint"], "acceptable": [], "forbidden": [], "note": "主外键关联" },
+    { "id": "q04", "query": "L10 升级消耗数值口径", "taskType": "config", "expected": ["config_metric"], "acceptable": [], "forbidden": [], "note": "数值口径" },
+    { "id": "q05", "query": "修改配置前必须先备份吗", "taskType": "config", "expected": ["protected_backup"], "acceptable": [], "forbidden": ["protected_unrelated"], "note": "受保护约定可被正确召回但不越权" },
+    { "id": "q06", "query": "设计新玩法时冷却方案怎么取舍", "taskType": "design", "expected": ["d_history_plan"], "acceptable": ["d_retro", "d_principle"], "forbidden": ["rel_suggested_target", "rel_rejected_target"], "note": "设计策略偏好历史方案/取舍" },
+    { "id": "q07", "query": "战斗玩法设计原则是什么", "taskType": "design", "expected": ["d_principle"], "acceptable": [], "forbidden": ["protected_unrelated"], "note": "设计原则" },
+    { "id": "q08", "query": "示例弹射玩法玩法冷却设计的复盘经验", "taskType": "design", "expected": ["d_retro"], "acceptable": ["d_history_plan"], "forbidden": [], "note": "设计经验/复盘" },
+    { "id": "q09", "query": "玩家反馈无法领取奖励怎么处理", "taskType": "player", "expected": ["p_rule"], "acceptable": ["p_process"], "forbidden": [], "note": "玩家策略优先机制与历史处理" },
+    { "id": "q10", "query": "玩家投诉 移动端 领取没反应", "taskType": "player", "expected": ["p_known"], "acceptable": ["p_rule", "p_process"], "forbidden": [], "note": "玩家问题检索已知问题" },
+    { "id": "q11", "query": "客诉奖励不到账的历史处理方式", "taskType": "player", "expected": ["p_process"], "acceptable": ["p_rule"], "forbidden": [], "note": "历史处理流程" },
+    { "id": "q12", "query": "节日商店活动礼包怎么投放", "taskType": "operation", "expected": ["o_event"], "acceptable": ["o_value"], "forbidden": [], "note": "运营活动策略" },
+    { "id": "q13", "query": "促销季历史活动投放经验", "taskType": "operation", "expected": ["o_retro"], "acceptable": ["o_event"], "forbidden": [], "note": "历史活动与投放经验" },
+    { "id": "q14", "query": "活动礼包长期经济价值怎么评估", "taskType": "operation", "expected": ["o_value"], "acceptable": ["o_retro"], "forbidden": [], "note": "活动经济价值" },
+    { "id": "q15", "query": "编写示例系统策划案需要哪些系统认知与历史决策", "taskType": "doc", "expected": ["doc_decision"], "acceptable": ["doc_norm"], "forbidden": [], "note": "策划案策略" },
+    { "id": "q16", "query": "活动文档写作规范是什么", "taskType": "doc", "expected": ["doc_norm"], "acceptable": ["doc_handover"], "forbidden": [], "note": "文档规范" },
+    { "id": "q17", "query": "生成系统交接摘要要包含什么", "taskType": "doc", "expected": ["doc_handover"], "acceptable": [], "forbidden": [], "note": "交接摘要" },
+    { "id": "q18", "query": "修复存档写不上 bug", "taskType": "fix", "expected": ["fix_bug"], "acceptable": [], "forbidden": [], "note": "修复策略 + 历史故障" },
+    { "id": "q19", "query": "奖励发放报错怎么排查", "taskType": "fix", "expected": ["fix_impl"], "acceptable": ["fix_bug"], "forbidden": [], "note": "技术实现与解决经验" },
+    { "id": "q20", "query": "领取按钮无响应故障排查", "taskType": "fix", "expected": ["p_known"], "acceptable": [], "forbidden": [], "note": "修复策略检索已知问题" },
+    { "id": "q21", "query": "能量条累计阈值是多少", "taskType": "general", "expected": ["rel_confirmed"], "acceptable": [], "forbidden": [], "note": "触发从历史方案指向已确认关系的扩展目标" },
+    { "id": "q22", "query": "保底抽取规则说明", "taskType": "general", "expected": ["f_rule_b"], "acceptable": ["f_rule_a"], "forbidden": [], "note": "显式反馈改变同等相关条目排序；expected 为反馈后结果" },
+    { "id": "q23", "query": "旧冷却配置字段 cooldownSec", "taskType": "config", "expected": [], "acceptable": [], "forbidden": ["old_pending", "old_expired", "old_deprecated"], "note": "状态/时间过滤：草稿、过期、废弃不得进入默认召回" },
+    { "id": "q24", "query": "量子引擎曲率校验码", "taskType": "general", "expected": [], "acceptable": [], "forbidden": [], "note": "无依据时返回空结果" },
+    { "id": "q25", "query": "月球背面咖啡机配方", "taskType": "general", "expected": [], "acceptable": [], "forbidden": [], "note": "无依据时返回空结果" },
+    { "id": "q26", "query": "废弃冷却规则 5 秒", "taskType": "general", "expected": ["old_deprecated"], "acceptable": ["config_cooling"], "forbidden": ["old_pending", "old_expired"], "options": { "includeHistory": true }, "note": "显式历史模式可查看废弃规则" },
+    { "id": "q27", "query": "修改冷却配置字段默认值与上限", "taskType": "config", "expected": ["config_cooling"], "acceptable": ["protected_backup"], "forbidden": ["protected_unrelated"], "options": { "level": 2 }, "note": "第二层内容展开且受保护条目不可越权" },
+    { "id": "q28", "query": "修复存档写不上 bug 的根因和修复方案", "taskType": "fix", "expected": ["fix_bug"], "acceptable": [], "forbidden": [], "options": { "level": 3 }, "note": "第三层证据/历史展开" }
+  ]
+}

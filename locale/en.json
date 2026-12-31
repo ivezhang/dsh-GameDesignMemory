@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Zhiwei",
+    "description": "An AI knowledge workbench for game designers: knowledge nodes (project / system / concept / workflow / preference / principle) plus typed memories, a four-view knowledge network, collapsible graph, topic collections and memory areas. AI observes, distills and links; protected conventions stay locked until you decide.",
+    "detail": "docs/DETAIL.md"
+  }
+}

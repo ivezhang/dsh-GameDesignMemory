@@ -1,0 +1,14 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+memories.json
+memories.json.bak
+memories.json.corrupt-*
+*.tmp
+
+# 本地验收记录与生成报告只保留在本机，不随公开仓库发布
+_tmp/
+docs/local-*/
+docs/TEST-REPORT-*.md
+tools/recall-eval-*-report-*.json

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="知微 Zhiwei">
+  <defs>
+    <linearGradient id="zw-bg" x1="8" y1="6" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="0.55" stop-color="#4338ca"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#zw-bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="16.25" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="1.5"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="18" cy="18.2" r="5.2"/>
+    <circle cx="46.2" cy="21.2" r="5.2"/>
+    <circle cx="31.2" cy="45.8" r="5.2"/>
+    <path d="M23 19.1l18 2"/>
+    <path d="M20.6 23l6.8 15.4"/>
+    <path d="M42.3 25.8l-7.1 14.3"/>
+  </g>
+</svg>

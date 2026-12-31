@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, writeFile, readdir } from 'node:fs/promises'
+import { existsSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { V3Runtime } from '../lib/v3/runtime.js'
+import { rollbackUpgrade } from '../tools/upgrade-v31.mjs'
+
+async function tempDir(tag) { return mkdtemp(path.join(tmpdir(), 'zhiwei-v31-' + tag + '-')) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+test('v3.1 storage: lazy schema v2 upgrade creates backup, verifies counts, and can roll back', async () => {
+  const root = await tempDir('migration')
+  const spaces = path.join(root, 'v3', 'spaces')
+  mkdirSync(spaces, { recursive: true })
+  const file = path.join(spaces, 'n2.sqlite')
+  const old = new DatabaseSync(file)
+  old.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO meta(key,value) VALUES ('schemaVersion','1');")
+  old.close()
+  const { openV3Store } = await import('../lib/v3/storage.js')
+  const store = openV3Store({ dataDir: root })
+  store.createSpace({ id: 'n2', name: 'Demo', kind: 'project' })
+  const db = store.spaceDb('n2')
+  assert.equal(db.schemaMigration.from, 1)
+  assert.equal(db.schemaMigration.to, 2)
+  assert.ok(existsSync(db.schemaMigration.backupFile))
+  assert.ok(existsSync(db.schemaMigration.backupFile + '.report.json'))
+  assert.equal(db.listArtifacts('organization.run').length, 0)
+  assert.deepEqual(db.listKnowledgeEvents(), [])
+  store.close()
+  const backups = (await readdir(path.join(root, 'v3', 'backup'))).filter((f) => f.startsWith('n2.pre-v2-') && f.endsWith('.sqlite'))
+  assert.ok(backups.length >= 1)
+  const rollback = rollbackUpgrade(root, { apply: true })
+  assert.equal(rollback.ok, true)
+  const restored = new DatabaseSync(file, { readOnly: true })
+  const tables = restored.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
+  const version = JSON.parse(restored.prepare("SELECT value FROM meta WHERE key='schemaVersion'").get().value)
+  restored.close()
+  assert.equal(version, 1)
+  assert.equal(tables.includes('artifacts'), false)
+})
+
+test('v3.1 runtime: auto organization, relation curation, short decisions, work continuation, learning and insight', async () => {
+  const root = await tempDir('runtime')
+  const rt = new V3Runtime({ dataDir: root })
+  await rt.handle({ action: 'v3.space.create', id: 'n2', name: 'Demo', kind: 'project' })
+  await rt.handle({ action: 'v3.space.select', spaceId: 'n2' })
+  const save = async (title, domains, tags, extra = {}) => (await rt.handle({ action: 'v3.entry.save', spaceId: 'n2', title, brief: extra.brief || title, content: extra.content || title, type: extra.type || 'rule', status: 'active', domains, tags, protectionLevel: extra.protectionLevel || 'normal' })).entry
+  const e1 = await save('示例系统升星规则', ['growth'], ['示例系统', '升星'], { content: '示例系统升星需要同名碎片。' })
+  const e2 = await save('示例系统保底抽取', ['growth'], ['示例系统', '保底'], { content: '示例系统每 10 抽触发保底。' })
+  const e3 = await save('战斗冷却规则', ['combat'], ['战斗', '冷却'], { content: '战斗技能冷却时间为 12 秒。' })
+  const e4 = await save('关卡波次与怪物', ['combat'], ['关卡', '怪物'], { content: '关卡共五波怪物。' })
+  const e5 = await save('周末活动奖励', ['event'], ['周末活动', '奖励'], { content: '周末活动奖励按轮次发放。' })
+  const e6 = await save('运营活动排期', ['event'], ['活动', '运营'], { content: '运营活动按版本排期。' })
+  const e7 = await save('装备突破消耗', ['growth'], ['装备突破', '消耗'], { content: '装备突破消耗合金与核心。' })
+  await rt.handle({ action: 'v3.collection.save', spaceId: 'n2', name: '示例系统', memberIds: [e1.id, e2.id, e7.id] })
+
+  const built = await rt.handle({ action: 'v3.organization.build', spaceId: 'n2' })
+  assert.ok(built.overview.nodes.some((n) => n.structureState === 'inferred' && n.nodeType === 'system'))
+  assert.ok(built.overview.coverage.ratio >= 0.9, 'coverage ' + built.overview.coverage.ratio)
+  assert.ok(built.overview.nodes.some((n) => /示例系统/.test(n.title) && n.parentNodeId))
+  const target = built.overview.nodes.find((n) => n.nodeType === 'system' && /战斗/.test(n.title))
+  await rt.handle({ action: 'v3.organization.action', spaceId: 'n2', orgAction: 'rename', nodeId: target.id, title: '战斗与打击' })
+  await rt.handle({ action: 'v3.organization.action', spaceId: 'n2', orgAction: 'lock', nodeId: target.id, locked: true })
+  await rt.handle({ action: 'v3.organization.build', spaceId: 'n2' })
+  const locked = (await rt.handle({ action: 'v3.organization.overview', spaceId: 'n2' })).overview.nodes.find((n) => n.id === target.id)
+  assert.equal(locked.title, '战斗与打击')
+  assert.equal(locked.locked, true)
+  const undo = await rt.handle({ action: 'v3.organization.action', spaceId: 'n2', orgAction: 'undoLast' })
+  assert.equal(undo.ok, true)
+
+  // P0-02：用户直接建立的关系自动确认；AI 建议按主题聚合，批量拒绝后无新证据不再出现。
+  const db = rt.store.spaceDb('n2')
+  db.putRelation({ id: 'rel_user', sourceType: 'memory', sourceId: e7.id, targetType: 'memory', targetId: e1.id, relationType: 'depends_on', status: 'suggested', origin: 'user', description: '用户明确建立：突破依赖升星', createdAt: new Date().toISOString() })
+  db.putRelation({ id: 'rel_ai_1', sourceType: 'memory', sourceId: e1.id, targetType: 'memory', targetId: e2.id, relationType: 'references', status: 'suggested', origin: 'ai', description: '共同标签：示例系统', createdAt: new Date().toISOString() })
+  const curated = await rt.handle({ action: 'v3.organization.relation.curate', spaceId: 'n2' })
+  assert.ok(curated.autoConfirmed.some((r) => r.id === 'rel_user'))
+  assert.ok(curated.groups.some((g) => g.relationIds.includes('rel_ai_1')))
+  const explained = await rt.handle({ action: 'v3.organization.relation.explain', spaceId: 'n2', relationId: 'rel_user' })
+  assert.equal(explained.classification, 'user')
+  assert.equal(explained.confirmed, true)
+  const rejected = await rt.handle({ action: 'v3.organization.relation.group', spaceId: 'n2', relationIds: ['rel_ai_1'], decision: 'reject', note: '测试拒绝' })
+  assert.equal(rejected.decision, 'rejected')
+  const afterReject = await rt.handle({ action: 'v3.organization.relation.curate', spaceId: 'n2' })
+  assert.equal(afterReject.groups.some((g) => g.relationIds.includes('rel_ai_1')), false)
+
+  // P0-04：主动修正合并到现行规则；受保护规则只生成提案；探索不固化成长期规则；隐私不写入项目。
+  const upd = await rt.handle({ action: 'v3.passive.extract', spaceId: 'n2', turns: [{ role: 'user', text: '冷却改成10秒。' }] })
+  assert.ok(upd.updated.some((x) => x.id === e3.id))
+  const updatedRule = db.getEntry(e3.id)
+  assert.match(updatedRule.content, /10秒/)
+  assert.ok(updatedRule.versions.length >= 2)
+  const protectedRule = await save('核心付费规则', ['monetization'], ['核心'], { protectionLevel: 'protected', content: '核心付费规则为每周限购 3 次。' })
+  const prot = await rt.handle({ action: 'v3.passive.extract', spaceId: 'n2', turns: [{ role: 'user', text: '核心付费规则改成每周限购 5 次。' }] })
+  assert.equal(prot.proposed.length, 1)
+  assert.equal(db.getEntry(protectedRule.id).content, '核心付费规则为每周限购 3 次。')
+  const triage = await rt.handle({ action: 'v3.triage.overview', spaceId: 'n2' })
+  assert.ok(triage.triage.must.some((x) => x.kind === 'protected_change'))
+  const exploreTurns = [{ role: 'assistant', text: '可以试试把周末活动的掉落改成每轮随机。' }, { role: 'user', text: '我感觉可以试试。' }]
+  const explore = await rt.handle({ action: 'v3.passive.extract', spaceId: 'n2', turns: exploreTurns })
+  assert.ok(explore.saved.length >= 1)
+  const explored = db.getEntry(explore.saved[0].id)
+  assert.equal(explored.recordPolicy, 'working_state')
+  assert.equal(explored.status, 'inbox')
+  assert.ok((explored.tags || []).includes('探索方向'))
+  const privateOut = await rt.handle({ action: 'v3.passive.extract', spaceId: 'n2', turns: [{ role: 'user', text: '我最近失眠很严重，晚上总是睡不着。' }] })
+  assert.equal(privateOut.saved.length, 0)
+  assert.ok(privateOut.skippedPrivate >= 1)
+  assert.equal(db.listEntries().some((e) => /失眠/.test(e.content || '')), false)
+  const ephemeralTurns = [{ role: 'assistant', text: '周末活动的掉落方案还在讨论。' }, { role: 'user', text: '暂时先这样。' }]
+  const temp = await rt.handle({ action: 'v3.passive.extract', spaceId: 'n2', turns: ephemeralTurns })
+  assert.equal(temp.updated.some((x) => x.id === e5.id), false)
+
+  // P1-02：明确目标与进度自动建工作；简单查询不建任务；可跨会话续接。
+  const workTurns = [{ role: 'user', text: '我正在推进示例竞技场玩法迭代，目标是优化晋级压力与付费体验。已经确定使用Rank匹配，当前正在确定假人强度和怪物血量，下一步验证难度曲线。' }]
+  const autoWork = await rt.handle({ action: 'v3.work.auto', spaceId: 'n2', turns: workTurns, sessionId: 's1' })
+  assert.equal(autoWork.action, 'created')
+  const workId = autoWork.state.id
+  const beforeCount = db.listWorkStates().length
+  const simple = await rt.handle({ action: 'v3.work.auto', spaceId: 'n2', turns: [{ role: 'user', text: '保底怎么算？' }], sessionId: 's2' })
+  assert.equal(simple.action, 'none')
+  assert.equal(db.listWorkStates().length, beforeCount)
+  const resume = await rt.handle({ action: 'v3.work.resume', spaceId: 'n2', query: '继续昨天那个示例竞技场' })
+  assert.equal(resume.result.status, 'found')
+  assert.match(resume.markdown || '', /示例竞技场/)
+
+  // P0-03：标准学习在后台运行、七阶段完成，增量检测报告真实修改与待重新验证条目。
+  const project = await tempDir('project')
+  await mkdir(path.join(project, 'docs'), { recursive: true })
+  await mkdir(path.join(project, 'config'), { recursive: true })
+  await writeFile(path.join(project, 'docs', 'growth.md'), '# 示例系统成长\n\n升星需要同名碎片，保底每 10 抽触发。\n', 'utf8')
+  await writeFile(path.join(project, 'config', 'rewards.csv'), 'id,item,count\n101,合金,20\n102,星核,5\n', 'utf8')
+  const preview = await rt.handle({ action: 'v3.learn.preview', spaceId: 'n2', root: project, options: { mode: 'standard' } })
+  assert.equal(preview.preview.mode, 'standard')
+  assert.ok(preview.preview.estimatedAnalysis && preview.preview.modelPolicy.localOnly === true)
+  const started = await rt.handle({ action: 'v3.learn.start', spaceId: 'n2', root: project, options: { mode: 'standard' } })
+  const kicked = await rt.handle({ action: 'v3.learn.run', spaceId: 'n2', jobId: started.job.id, background: true })
+  assert.equal(kicked.background, true)
+  let job = null
+  for (let i = 0; i < 100; i++) {
+    job = (await rt.handle({ action: 'v3.learn.status', spaceId: 'n2', jobId: started.job.id })).job
+    if (job && ['completed', 'failed', 'cancelled'].includes(job.status)) break
+    await sleep(100)
+  }
+  assert.equal(job.status, 'completed')
+  assert.ok(job.phases.length === 7)
+  assert.ok(db.listDocuments().length >= 2)
+  await rt.handle({ action: 'v3.brain.refresh', spaceId: 'n2' })
+  await writeFile(path.join(project, 'config', 'rewards.csv'), 'id,item,count\n101,合金,35\n102,星核,5\n103,星尘,3\n', 'utf8')
+  const detected = await rt.handle({ action: 'v3.learn.detect', spaceId: 'n2', root: project, options: { mode: 'standard' } })
+  assert.ok(detected.report.totals.modified >= 1)
+  assert.ok(detected.report.revalidateEntryIds.length >= 1)
+  assert.ok(detected.report.configChanges.some((c) => c.relPath === 'config/rewards.csv'))
+
+  // P1-01 / P1-03 / P1-05 / P2-05 / P2-06：问答、上下文、扩展召回、时间轴、发现。
+  const search = await rt.handle({ action: 'v3.map.ask', spaceId: 'n2', query: '示例系统' })
+  assert.equal(search.result.kind, 'search')
+  assert.ok((search.result.highlightIds || search.result.highlightNodeIds || []).length > 0)
+  const impact = await rt.handle({ action: 'v3.map.ask', spaceId: 'n2', query: '修改示例系统会影响哪些系统？' })
+  assert.equal(impact.result.kind, 'analysis')
+  assert.ok(Array.isArray(impact.result.confirmed) && Array.isArray(impact.result.inferred))
+  const context = await rt.handle({ action: 'v3.system.context', spaceId: 'n2', targetId: (built.overview.nodes.find((n) => /示例系统/.test(n.title)) || target).id })
+  assert.match(context.markdown, /系统概况/)
+  assert.ok(context.sections.some((s) => s.key === 'current_rules'))
+  const handoff = await rt.handle({ action: 'v3.system.action', spaceId: 'n2', targetId: target.id, systemAction: 'handoff' })
+  assert.match(handoff.markdown, /交接|上下文|战斗与打击|战斗/)
+  const proposal = await rt.handle({ action: 'v3.system.action', spaceId: 'n2', targetId: target.id, systemAction: 'proposal' })
+  assert.match(proposal.markdown, /待确认|待补充|未|系统|策划/)
+  const expanded = await rt.handle({ action: 'v3.recall.expand', spaceId: 'n2', ids: [e1.id], level: 3 })
+  assert.equal(expanded.result.items[0].id, e1.id)
+  await rt.handle({ action: 'v3.recall.feedback', spaceId: 'n2', entryId: e1.id, signal: 'missing', query: '示例系统保底' })
+  assert.ok(db.listRecallSignals(e1.id).some((s) => s.signal === 'missing'))
+  const state = await rt.handle({ action: 'v3.workbench.state', spaceId: 'n2' })
+  assert.ok(state.organization && state.organization.coverage)
+  assert.ok(state.triage && Array.isArray(state.triage.must))
+  assert.ok(Array.isArray(state.mentalChanges))
+  assert.ok(state.timeline && state.timeline.events.length > 0)
+  assert.ok(state.relationsReport)
+  const timeline = await rt.handle({ action: 'v3.map.timeline', spaceId: 'n2', range: '30d' })
+  assert.ok(Array.isArray(timeline.timeline.events))
+  assert.ok(timeline.timeline.weeklyDigest || timeline.timeline.digest)
+  const discovered = await rt.handle({ action: 'v3.map.discover', spaceId: 'n2', type: 'orphans' })
+  assert.ok(Array.isArray(discovered.result.unclassified))
+  const blind = await rt.handle({ action: 'v3.map.discover', spaceId: 'n2', type: 'blindspots' })
+  assert.ok(Array.isArray(blind.result.items))
+  const pathResult = await rt.handle({ action: 'v3.map.discover', spaceId: 'n2', type: 'path', fromId: e7.id, toId: e1.id })
+  assert.ok(pathResult.result.confirmedPath)
+  rt.close()
+})

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知微 3.1 · 会持续生长的项目第二大脑</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/design-memory/workbench/style.css">
+<link rel="stylesheet" href="/design-memory/workbench/galaxy.css">
+</head>
+<body>
+<div id="app" class="app loading">
+  <header class="topbar">
+    <button class="iconBtn" id="navToggle" title="折叠导航">☰</button>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="grow"></div>
+    <button class="statusChip" id="spaceChip" title="切换项目空间" aria-haspopup="dialog" aria-controls="spacePop" aria-expanded="false"></button>
+    <button class="searchTrigger" id="searchTrigger" title="全局搜索 Ctrl+K" aria-haspopup="dialog" aria-expanded="false"><span>搜索项目知识…</span><kbd>Ctrl K</kbd></button>
+    <button class="iconBtn" id="favPageBtn" title="收藏当前页面" data-act="fav-page-current">☆</button>
+    <button class="iconBtn" id="backBtn" title="后退">←</button>
+    <button class="iconBtn" id="forwardBtn" title="前进">→</button>
+    <button class="iconBtn" id="focusBtn" title="进入专注模式" aria-label="切换专注模式">⤢</button>
+  </header>
+  <div class="shell">
+    <aside class="nav" id="nav"></aside>
+    <main class="center" id="center"><div class="loadingBox">正在加载当前空间…</div></main>
+    <div class="detailResize" id="detailResize" title="拖动调整详情宽度"></div>
+    <aside class="detail" id="detail"></aside>
+  </div>
+  <div class="spacePop" id="spacePop" hidden></div>
+  <button class="focusExit" id="focusExit" data-act="toggle-focus" hidden>退出专注模式 <kbd>Esc</kbd></button>
+  <div class="paletteWrap" id="paletteWrap" role="dialog" aria-modal="true" aria-label="全局搜索与命令面板" hidden>
+    <div class="palette">
+      <div class="paletteHead"><input id="paletteInput" placeholder="搜索认知、对象、记忆、文件、工作进度，或输入操作…" autocomplete="off"><kbd>Esc</kbd><button class="iconBtn paletteClose" data-act="close-palette" title="关闭搜索（Esc）" aria-label="关闭搜索">×</button></div>
+      <div class="paletteResults" id="paletteResults"></div>
+      <div class="paletteFoot"><span>↑↓ 选择</span><span>Enter 打开</span><span>仅搜索当前空间</span></div>
+    </div>
+  </div>
+  <div class="modalWrap" id="modalWrap" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <div class="toastHost" id="toastHost"></div>
+</div>
+<script src="/design-memory/workbench/galaxy.js"></script>
+<script src="/design-memory/workbench/app.js"></script>
+</body>
+</html>
